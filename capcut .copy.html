@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="km" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07070a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>NovaCut AI Studio — Pro AI Video Editor</title>
+
+  <!-- Google Fonts: Kantumruy Pro (Modern Khmer) + Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Kantumruy Pro"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            studio: {
+              950: '#07070a',
+              900: '#0d0e13',
+              850: '#13151d',
+              800: '#1a1d27',
+              700: '#262b3a',
+              600: '#373e52',
+            },
+            accent: {
+              cyan: '#00e5ff',
+              violet: '#8b5cf6',
+              pink: '#ec4899',
+              gold: '#f59e0b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      background-color: #07070a;
+      color: #f4f4f8;
+      font-family: 'Kantumruy Pro', 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (min-width: 1025px) {
+      body { overflow: hidden; height: 100vh; width: 100vw; }
+    }
+
+    /* Custom Pro Dark Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d0e13; }
+    ::-webkit-scrollbar-thumb { background: #2a3042; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #434d69; }
+
+    /* Neon AI Glow */
+    .ai-glow {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(0, 229, 255, 0.12));
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      box-shadow: 0 0 24px rgba(139, 92, 246, 0.15);
+    }
+    .ai-btn-gradient {
+      background: linear-gradient(135deg, #7c3aed 0%, #2563eb 50%, #06b6d4 100%);
+      background-size: 200% 200%;
+      animation: gradientShift 4s ease infinite;
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Timeline Grid */
+    .timeline-ruler {
+      background-image: linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px);
+      background-size: 60px 100%;
+    }
+    .playhead-line {
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.9);
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: #262b3a;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #00e5ff;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+    }
+
+    /* Glassmorphism Modal */
+    .glass-modal {
+      background: rgba(15, 17, 25, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Clip Selection & Trim Handles */
+    .clip-selected {
+      outline: 2px solid #00e5ff;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.4);
+    }
+    .trim-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      cursor: ew-resize;
+      z-index: 15;
+      background: rgba(0, 229, 255, 0.0);
+      transition: background 0.15s;
+    }
+    .trim-handle:hover, .clip-selected .trim-handle {
+      background: rgba(0, 229, 255, 0.55);
+    }
+
+    /* Scanline Animation */
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(400%); }
+    }
+    .ai-scanline {
+      animation: scanline 2.2s linear infinite;
+    }
+
+    /* Offscreen Video Pool: NEVER use display:none so browsers actively decode video frames for Canvas! */
+    #active-video-pool {
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 320px;
+      height: 180px;
+      opacity: 0.001;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* Responsive Mobile & Split-Screen Layout: Put Video Monitor & Timeline FIRST! */
+    @media (max-width: 1024px) {
+      body { overflow-y: auto; height: auto; min-height: 100vh; }
+      #workspace-main {
+        display: flex !important;
+        flex-direction: column !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      #center-stage {
+        order: 1 !important;
+        width: 100% !important;
+        min-height: 360px !important;
+      }
+      #viewport-container {
+        height: 44vh !important;
+        min-height: 250px !important;
+        max-height: 440px !important;
+      }
+      #left-panel {
+        order: 2 !important;
+        width: 100% !important;
+        max-height: none !important;
+        border-right: none !important;
+        border-top: 1px solid rgba(38,43,58,0.8);
+      }
+      #right-panel {
+        order: 3 !important;
+        width: 100% !important;
+        max-height: none !important;
+        border-left: none !important;
+        border-top: 1px solid rgba(38,43,58,0.8);
+      }
+      #timeline-section {
+        height: 245px !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col bg-studio-950 text-zinc-100">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="h-14 shrink-0 bg-studio-900 border-b border-studio-700/70 px-3 lg:px-4 flex items-center justify-between gap-2 z-30 sticky top-0">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl ai-btn-gradient flex items-center justify-center shadow-lg shadow-violet-500/20 shrink-0">
+        <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-sm lg:text-base tracking-tight text-white">NovaCut AI</span>
+          <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow">PRO</span>
+        </div>
+        <p class="text-[11px] text-zinc-400 hidden sm:block" data-i18n="tagline">ស្ទូឌីយ៉ូកាត់តវីដេអូ AI ជំនាន់ថ្មី</p>
+      </div>
+    </div>
+
+    <!-- Project Name & Quick Aspect Ratio -->
+    <div class="hidden md:flex items-center gap-2 bg-studio-850 border border-studio-700/80 rounded-xl px-3 py-1.5">
+      <i data-lucide="film" class="w-4 h-4 text-accent-cyan"></i>
+      <input id="project-title" type="text" value="គម្រោងវីដេអូ AI ថ្មី #01" class="bg-transparent text-xs font-medium text-zinc-100 focus:outline-none w-40" />
+      <div class="h-4 w-px bg-studio-700 mx-1"></div>
+      <div class="flex items-center gap-1" id="aspect-switcher">
+        <button onclick="setAspectRatio('16:9')" data-ratio="16:9" class="ratio-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/40">16:9</button>
+        <button onclick="setAspectRatio('9:16')" data-ratio="9:16" class="ratio-btn px-2 py-0.5 rounded text-[11px] font-semibold text-zinc-400 hover:text-white">9:16</button>
+        <button onclick="setAspectRatio('1:1')" data-ratio="1:1" class="ratio-btn px-2 py-0.5 rounded text-[11px] font-semibold text-zinc-400 hover:text-white">1:1</button>
+      </div>
+    </div>
+
+    <!-- Actions: Upload Quick, Lang, APK Builder, Export -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button onclick="document.getElementById('video-file-input').click()" class="px-2.5 py-1.5 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-accent-cyan text-xs font-bold flex items-center gap-1.5 transition">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline" data-i18n="addVideos">ដាក់វីដេអូ</span>
+      </button>
+
+      <button onclick="toggleLanguage()" class="px-2 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-semibold flex items-center gap-1 transition" title="ប្តូរភាសា / Switch Language">
+        <i data-lucide="globe" class="w-3.5 h-3.5 text-accent-cyan"></i>
+        <span id="lang-label" class="hidden sm:inline">ខ្មែរ/EN</span>
+      </button>
+
+      <button onclick="openApkModal()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition">
+        <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+        <span class="hidden lg:inline" data-i18n="btnApk">ទាញយក APK</span>
+      </button>
+
+      <button onclick="openExportModal()" class="px-3 lg:px-4 py-1.5 rounded-lg ai-btn-gradient hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-violet-600/25 transition">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span data-i18n="btnExport">នាំចេញ</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div id="workspace-main" class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- ==================== LEFT PANEL: AI DIRECTOR + MEDIA + PRO TOOLS ==================== -->
+    <aside id="left-panel" class="w-[350px] shrink-0 bg-studio-900 border-r border-studio-700/70 flex flex-col min-h-0">
+      <!-- Left Navigation Tabs -->
+      <div class="grid grid-cols-4 border-b border-studio-700/70 bg-studio-950/60 p-1 gap-1 shrink-0">
+        <button onclick="switchLeftTab('ai-director')" id="tab-ai-director" class="left-tab active py-2 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 bg-violet-600/20 text-violet-300 border border-violet-500/40 transition">
+          <i data-lucide="wand-2" class="w-4 h-4"></i>
+          <span data-i18n="tabAiPro">AI កាត់ Pro</span>
+        </button>
+        <button onclick="switchLeftTab('media')" id="tab-media" class="left-tab py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 text-zinc-400 hover:text-white hover:bg-studio-800 transition">
+          <i data-lucide="folder-video" class="w-4 h-4"></i>
+          <span data-i18n="tabMedia">វីដេអូ (<span id="media-count-badge">0</span>)</span>
+        </button>
+        <button onclick="switchLeftTab('pro-fx')" id="tab-pro-fx" class="left-tab py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 text-zinc-400 hover:text-white hover:bg-studio-800 transition">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span data-i18n="tabProTools">AI ពិសេស</span>
+        </button>
+        <button onclick="switchLeftTab('audio')" id="tab-audio" class="left-tab py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 text-zinc-400 hover:text-white hover:bg-studio-800 transition">
+          <i data-lucide="music" class="w-4 h-4"></i>
+          <span data-i18n="tabAudio">ភ្លេង AI</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: AI PRO DIRECTOR (MULTI-VIDEO PROMPT AUTO-CUT) -->
+      <div id="panel-ai-director" class="left-panel-content flex-1 overflow-y-auto p-3.5 space-y-3.5">
+        <div class="ai-glow rounded-2xl p-3.5 space-y-3 relative overflow-hidden">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-accent-cyan animate-pulse"></span>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wide" data-i18n="aiDirectorTitle">មុខងារ PRO: AI កាត់វីដេអូតាម Prompt</h2>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/25 text-violet-200 font-semibold border border-violet-400/30">Gemini AI</span>
+          </div>
+
+          <p class="text-[11px] text-zinc-300 leading-relaxed" data-i18n="aiDirectorDesc">
+            ដាក់វីដេអូប៉ុន្មានក៏បាន រួចសរសេរ Prompt ខ្មែរ ឬអង់គ្លេស — AI នឹងកាត់ឈុតល្អៗ ប្តូរខ្នាត ដាក់ពណ៌ ភ្លេង និងអក្សររត់ស្វ័យប្រវត្តិ!
+          </p>
+
+          <!-- Multi-video dropzone inside AI Pro -->
+          <div onclick="document.getElementById('video-file-input').click()" class="border border-dashed border-violet-400/60 hover:border-accent-cyan bg-studio-950/60 hover:bg-studio-900/80 rounded-xl p-3 text-center cursor-pointer transition group">
+            <input id="video-file-input" type="file" accept="video/*" multiple class="hidden" onchange="handleVideoUpload(event)" />
+            <div class="flex items-center justify-center gap-2 text-violet-300 group-hover:text-accent-cyan">
+              <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+              <span class="text-xs font-semibold" data-i18n="uploadUnlimited">ចុចដាក់វីដេអូគ្មានដែនកំណត់ (MP4/MOV/WebM)</span>
+            </div>
+            <p class="text-[10px] text-zinc-400 mt-1" id="ai-loaded-status">មានវីដេអូសាកល្បងស្រាប់ ៤ ឈុត — ដាក់វីដេអូផ្ទាល់ខ្លួនបង្ហាញភ្លាម!</p>
+          </div>
+
+          <!-- Prompt Box -->
+          <div class="space-y-1.5">
+            <label class="text-[11px] font-semibold text-zinc-200 flex items-center justify-between">
+              <span data-i18n="promptLabel">សរសេរ Prompt បញ្ជា AI (ខ្មែរ ឬ អង់គ្លេស):</span>
+              <button onclick="clearPrompt()" class="text-[10px] text-zinc-400 hover:text-white">សម្អាត</button>
+            </label>
+            <textarea id="ai-prompt-input" rows="3" class="w-full rounded-xl bg-studio-950/90 border border-studio-700 focus:border-accent-cyan focus:ring-1 focus:ring-accent-cyan p-2.5 text-xs text-white placeholder-zinc-500 resize-none leading-relaxed" placeholder="ឧ. កាត់វីដេអូទាំងអស់ឱ្យលឿនបែប TikTok 9:16 ពណ៌ភាពយន្ត ភ្លេងរស់រវើក និងដាក់អក្សរខ្មែររត់ស្វ័យប្រវត្តិ..."></textarea>
+          </div>
+
+          <!-- Smart Prompt Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-semibold text-zinc-400 uppercase" data-i18n="quickPrompts">គំរូ Prompt រហ័ស (ចុចដើម្បីប្រើ)</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="applyPromptPreset('tiktok')" class="px-2 py-1 rounded-lg bg-studio-850 hover:bg-violet-600/30 border border-studio-700 text-[10px] text-zinc-200 transition">🔥 TikTok លឿន 9:16</button>
+              <button onclick="applyPromptPreset('cinematic')" class="px-2 py-1 rounded-lg bg-studio-850 hover:bg-violet-600/30 border border-studio-700 text-[10px] text-zinc-200 transition">🎬 ភាពយន្ត Cinematic</button>
+              <button onclick="applyPromptPreset('commercial')" class="px-2 py-1 rounded-lg bg-studio-850 hover:bg-violet-600/30 border border-studio-700 text-[10px] text-zinc-200 transition">🛍️ លក់ផលិតផល</button>
+              <button onclick="applyPromptPreset('emotional')" class="px-2 py-1 rounded-lg bg-studio-850 hover:bg-violet-600/30 border border-studio-700 text-[10px] text-zinc-200 transition">✨ មនោសញ្ចេតនា</button>
+              <button onclick="applyPromptPreset('cyberpunk')" class="px-2 py-1 rounded-lg bg-studio-850 hover:bg-violet-600/30 border border-studio-700 text-[10px] text-zinc-200 transition">⚡ Cyberpunk Neon</button>
+            </div>
+          </div>
+
+          <!-- AI Generate Button -->
+          <button onclick="runAiPromptDirector()" id="btn-run-ai" class="w-full py-2.5 rounded-xl ai-btn-gradient text-white font-bold text-xs shadow-lg shadow-violet-600/30 hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span data-i18n="btnRunAi">ចាប់ផ្តើមឱ្យ AI កាត់វីដេអូស្វ័យប្រវត្តិ</span>
+          </button>
+        </div>
+
+        <!-- AI Processing Log / Director Report -->
+        <div id="ai-log-card" class="bg-studio-850 border border-studio-700/80 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-accent-cyan flex items-center gap-1.5">
+              <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+              <span data-i18n="aiReportTitle">របាយការណ៍វិភាគរបស់ AI Director</span>
+            </span>
+            <span id="ai-status-pill" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-medium">រួចរាល់</span>
+          </div>
+          <div id="ai-log-content" class="text-[11px] text-zinc-300 space-y-1.5 font-sans leading-relaxed max-h-44 overflow-y-auto">
+            <p class="text-zinc-400">• វីដេអូគំរូ ៣ ឈុតកំពុងនៅលើ Timeline រួចរាល់! អ្នកអាចចុច <b>Play (▶)</b> ឬ <b>ដាក់វីដេអូផ្ទាល់ខ្លួន</b> ចូលដើម្បីកាត់ភ្លាមៗ។</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MEDIA BIN -->
+      <div id="panel-media" class="left-panel-content hidden flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="document.getElementById('video-file-input').click()" class="flex-1 py-2 px-3 rounded-xl bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-accent-cyan text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span data-i18n="addVideos">បន្ថែមវីដេអូ</span>
+          </button>
+          <button onclick="openCameraModal()" class="py-2 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1 transition" title="ថតវីដេអូផ្ទាល់ពីកាមេរ៉ា">
+            <i data-lucide="video" class="w-3.5 h-3.5"></i>
+            <span>ថត</span>
+          </button>
+          <button onclick="addAllMediaToTimeline()" class="py-2 px-2.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-semibold text-zinc-200 transition" title="ដាក់ទាំងអស់ចូល Timeline">
+            + ទាំងអស់
+          </button>
+        </div>
+
+        <div id="media-grid" class="grid grid-cols-2 gap-2.5">
+          <!-- Populated dynamically with real thumbnails -->
+        </div>
+      </div>
+
+      <!-- TAB 3: NEXT-GEN AI PRO FEATURES (BETTER THAN CAPCUT) -->
+      <div id="panel-pro-fx" class="left-panel-content hidden flex-1 overflow-y-auto p-3.5 space-y-2.5">
+        <div class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1" data-i18n="betterThanCapcut">មុខងារ AI ទំនើបលើស CapCut</div>
+
+        <!-- Feature 1: Auto Silence & Boring Part Remover -->
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 flex items-start justify-between gap-2.5">
+          <div class="space-y-0.5">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="scissors" class="w-3.5 h-3.5 text-accent-cyan"></i>
+              <span>AI កាត់ឈុតស្ងៀមស្ងាត់ & ឈុតធុញ</span>
+            </div>
+            <p class="text-[10px] text-zinc-400">កាត់ចោលចន្លោះស្ងាត់ និងទុកតែឈុតសកម្មភាពសំខាន់ៗដោយស្វ័យប្រវត្តិ</p>
+          </div>
+          <button onclick="runQuickProFeature('silence')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-violet-600/25 hover:bg-violet-600/40 text-violet-200 border border-violet-500/40 text-[10px] font-bold">ប្រើ</button>
+        </div>
+
+        <!-- Feature 2: AI Auto-Reframe -->
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 flex items-start justify-between gap-2.5">
+          <div class="space-y-0.5">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="scan-face" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>AI Auto-Reframe តាមតួអង្គ</span>
+            </div>
+            <p class="text-[10px] text-zinc-400">បំប្លែងវីដេអូផ្តេកទៅបញ្ឈរ 9:16 ដោយរក្សាចំណុចកណ្តាលស្អាត</p>
+          </div>
+          <button onclick="runQuickProFeature('reframe')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">ប្រើ</button>
+        </div>
+
+        <!-- Feature 3: AI Khmer + English Kinetic Captions -->
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 flex items-start justify-between gap-2.5">
+          <div class="space-y-0.5">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="subtitles" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>AI អក្សររត់ខ្មែរ-អង់គ្លេសស្វ័យប្រវត្តិ</span>
+            </div>
+            <p class="text-[10px] text-zinc-400">បង្កើត Subtitle រចនាបថបែប Viral មានចលនាលោតតាមចង្វាក់</p>
+          </div>
+          <button onclick="runQuickProFeature('captions')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/40 text-[10px] font-bold">បង្កើត</button>
+        </div>
+
+        <!-- Feature 4: AI 4K Enhancer & Cinema Bars -->
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 space-y-2.5">
+          <div class="text-xs font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-pink-400"></i>
+            <span>AI បង្កើនគុណភាពរូបភាព 4K & បែបផែនភាពយន្ត</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">AI 4K Sharp</span>
+              <input type="checkbox" id="fx-upscale" onchange="toggleGlobalFx('upscale', this.checked)" class="accent-cyan-400" />
+            </label>
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">ស៊ុមភាពយន្ត 2.35:1</span>
+              <input type="checkbox" id="fx-letterbox" onchange="toggleGlobalFx('letterbox', this.checked)" class="accent-cyan-400" />
+            </label>
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">Vignette ស្រទន់</span>
+              <input type="checkbox" id="fx-vignette" onchange="toggleGlobalFx('vignette', this.checked)" checked class="accent-cyan-400" />
+            </label>
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">Film Grain ភាពយន្ត</span>
+              <input type="checkbox" id="fx-grain" onchange="toggleGlobalFx('grain', this.checked)" class="accent-cyan-400" />
+            </label>
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">Beat Zoom Pulse</span>
+              <input type="checkbox" id="fx-pulse" onchange="toggleGlobalFx('beatPulse', this.checked)" class="accent-cyan-400" />
+            </label>
+            <label class="flex items-center justify-between bg-studio-900 px-2.5 py-2 rounded-lg border border-studio-700 cursor-pointer">
+              <span class="text-[11px]">Glitch RGB</span>
+              <input type="checkbox" id="fx-glitch" onchange="toggleGlobalFx('glitch', this.checked)" class="accent-cyan-400" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Feature 5: AI Smart Color LUTs -->
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-accent-cyan"></i>
+            <span>ពណ៌ AI Color Grading (LUTs)</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="applyGlobalLut('none')" class="lut-btn px-2 py-1.5 rounded-lg bg-studio-900 hover:bg-studio-700 border border-studio-700 text-[10px] font-medium">ធម្មតា</button>
+            <button onclick="applyGlobalLut('cinematic')" class="lut-btn px-2 py-1.5 rounded-lg bg-teal-950/60 hover:bg-teal-900/60 border border-teal-500/40 text-[10px] text-teal-200 font-medium">🎬 ភាពយន្ត</button>
+            <button onclick="applyGlobalLut('khmer-gold')" class="lut-btn px-2 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/40 text-[10px] text-amber-200 font-medium">✨ មាសអង្គរ</button>
+            <button onclick="applyGlobalLut('cyberpunk')" class="lut-btn px-2 py-1.5 rounded-lg bg-fuchsia-950/60 hover:bg-fuchsia-900/60 border border-fuchsia-500/40 text-[10px] text-fuchsia-200 font-medium">⚡ Neon</button>
+            <button onclick="applyGlobalLut('vivid')" class="lut-btn px-2 py-1.5 rounded-lg bg-sky-950/60 hover:bg-sky-900/60 border border-sky-500/40 text-[10px] text-sky-200 font-medium">☀️ ភ្លឺច្បាស់</button>
+            <button onclick="applyGlobalLut('noir')" class="lut-btn px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-500/40 text-[10px] text-zinc-200 font-medium">🖤 ស-ខ្មៅ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: AI BEAT-SYNC AUDIO SYNTH -->
+      <div id="panel-audio" class="left-panel-content hidden flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="audio-waveform" class="w-4 h-4 text-accent-cyan"></i>
+              <span>AI បង្កើតភ្លេងគ្មានជាប់ Copyright</span>
+            </h3>
+            <label class="flex items-center gap-1.5 text-[11px] cursor-pointer">
+              <input id="audio-enabled-toggle" type="checkbox" checked onchange="state.audio.enabled = this.checked; updateAudioTrackUI();" class="accent-cyan-400" />
+              <span>បើកភ្លេង</span>
+            </label>
+          </div>
+          <p class="text-[10px] text-zinc-400">ភ្លេងត្រូវបានសំយោគដោយ AI Web Audio Engine ផ្ទាល់ និងរត់ស៊ីចង្វាក់ជាមួយឈុតវីដេអូ។</p>
+        </div>
+
+        <div class="space-y-2" id="music-preset-list">
+          <button onclick="selectAiMusic('energetic')" data-music="energetic" class="music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-accent-cyan/50 text-left flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-bold text-white">⚡ TikTok Energetic Beat (124 BPM)</div>
+              <div class="text-[10px] text-zinc-400">សមសម្រាប់វីដេអូរហ័ស ទាន់សម័យ និងពាណិជ្ជកម្ម</div>
+            </div>
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-accent-cyan"></i>
+          </button>
+
+          <button onclick="selectAiMusic('cinematic')" data-music="cinematic" class="music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-studio-700 text-left flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-bold text-white">🎬 Cinematic Epic Pad (90 BPM)</div>
+              <div class="text-[10px] text-zinc-400">សមសម្រាប់ Vlog ទេសចរណ៍ និងឈុតភាពយន្ត</div>
+            </div>
+            <i data-lucide="circle" class="w-4 h-4 text-zinc-500"></i>
+          </button>
+
+          <button onclick="selectAiMusic('lofi')" data-music="lofi" class="music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-studio-700 text-left flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-bold text-white">☕ Chill Lo-Fi Emotional (82 BPM)</div>
+              <div class="text-[10px] text-zinc-400">សមសម្រាប់វីដេអូមនោសញ្ចេតនា និងកាហ្វេ</div>
+            </div>
+            <i data-lucide="circle" class="w-4 h-4 text-zinc-500"></i>
+          </button>
+
+          <button onclick="selectAiMusic('phonk')" data-music="phonk" class="music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-studio-700 text-left flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-bold text-white">🔥 Cyberpunk Phonk Bass (136 BPM)</div>
+              <div class="text-[10px] text-zinc-400">សមសម្រាប់រថយន្ត កីឡា និង Gaming</div>
+            </div>
+            <i data-lucide="circle" class="w-4 h-4 text-zinc-500"></i>
+          </button>
+        </div>
+
+        <div class="bg-studio-850 border border-studio-700/80 rounded-xl p-3 space-y-2">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-zinc-300">កម្រិតសំឡេងភ្លេង AI</span>
+            <span id="audio-vol-label" class="font-mono text-accent-cyan">65%</span>
+          </div>
+          <input type="range" min="0" max="100" value="65" oninput="state.audio.volume = this.value/100; document.getElementById('audio-vol-label').textContent = this.value + '%';" class="w-full" />
+
+          <div class="flex justify-between text-[11px] pt-2 border-t border-studio-800">
+            <span class="text-zinc-300">សំឡេងដើមរបស់វីដេអូ</span>
+            <span id="vid-vol-label" class="font-mono text-emerald-400">100%</span>
+          </div>
+          <input type="range" min="0" max="100" value="100" oninput="setOriginalVideoVolume(this.value/100); document.getElementById('vid-vol-label').textContent = this.value + '%';" class="w-full" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== CENTER STAGE: REAL-TIME VIDEO PREVIEW MONITOR ==================== -->
+    <main id="center-stage" class="flex-1 bg-studio-950 flex flex-col min-w-0 relative">
+      <!-- Top Monitor Info Strip -->
+      <div class="h-10 px-3 lg:px-4 border-b border-studio-800/80 flex items-center justify-between gap-2 text-[11px] text-zinc-400 shrink-0 bg-studio-900/60">
+        <div class="flex items-center gap-1.5 sm:gap-2 overflow-hidden">
+          <span class="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold text-[10px] shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>LIVE</span>
+          </span>
+          <span class="px-1.5 py-0.5 rounded bg-studio-800 text-zinc-200 font-mono text-[10px] shrink-0" id="monitor-res-badge">1280×720 • 16:9</span>
+          <span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 font-mono text-[10px] truncate" id="monitor-clip-badge">ឈុត 1/3</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openCameraModal()" class="px-2 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-[10px] font-semibold text-rose-300 flex items-center gap-1 transition" title="ថតវីដេអូផ្ទាល់ពីកាមេរ៉ា">
+            <i data-lucide="camera" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">ថតវីដេអូ</span>
+          </button>
+          <button onclick="document.getElementById('video-file-input').click()" class="px-2 py-1 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-[10px] font-bold text-accent-cyan flex items-center gap-1 transition">
+            <i data-lucide="folder-plus" class="w-3 h-3"></i>
+            <span>បញ្ចូលវីដេអូថ្មី</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Viewport (Supports Drag & Drop Real Videos Directly Onto Screen!) -->
+      <div class="flex-1 flex items-center justify-center p-2.5 sm:p-4 relative overflow-hidden bg-[radial-gradient(circle_at_center,_#121521_0%,_#07070a_75%)]"
+           id="viewport-container"
+           ondragover="handleDragOver(event)"
+           ondragleave="handleDragLeave(event)"
+           ondrop="handleVideoDrop(event)">
+
+        <div class="relative flex items-center justify-center shadow-2xl shadow-black/90 rounded-xl overflow-hidden border border-studio-700/90 bg-black cursor-pointer group"
+             id="canvas-frame"
+             onclick="togglePlay()">
+          <canvas id="preview-canvas" width="1280" height="720" class="block w-full h-full object-contain"></canvas>
+
+          <!-- Subtle Center Play Indicator When Paused -->
+          <div id="canvas-play-hint" class="absolute inset-0 flex items-center justify-center bg-black/15 opacity-0 group-hover:opacity-100 transition pointer-events-none">
+            <div class="w-14 h-14 rounded-full bg-black/65 backdrop-blur border border-white/25 flex items-center justify-center text-white shadow-2xl">
+              <i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i>
+            </div>
+          </div>
+
+          <!-- Drag & Drop Overlay -->
+          <div id="drop-overlay" class="hidden absolute inset-0 bg-accent-cyan/20 backdrop-blur-sm border-2 border-dashed border-accent-cyan flex flex-col items-center justify-center z-30 pointer-events-none">
+            <i data-lucide="upload-cloud" class="w-12 h-12 text-accent-cyan mb-2 animate-bounce"></i>
+            <p class="text-sm font-bold text-white">ទម្លាក់វីដេអូនៅទីនេះដើម្បីកាត់ភ្លាមៗ!</p>
+          </div>
+
+          <!-- AI Processing Overlay (Hidden by default) -->
+          <div id="ai-processing-overlay" class="hidden absolute inset-0 bg-studio-950/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20" onclick="event.stopPropagation()">
+            <div class="absolute inset-x-0 h-20 bg-gradient-to-b from-transparent via-accent-cyan/20 to-transparent ai-scanline pointer-events-none"></div>
+            <div class="w-14 h-14 rounded-2xl ai-btn-gradient flex items-center justify-center mb-3 shadow-lg shadow-violet-500/40 animate-bounce">
+              <i data-lucide="brain-circuit" class="w-7 h-7 text-white"></i>
+            </div>
+            <h3 class="text-sm font-bold text-white mb-1" id="ai-overlay-title">AI កំពុងវិភាគ និងកាត់តវីដេអូ...</h3>
+            <p class="text-xs text-accent-cyan font-medium mb-3" id="ai-overlay-step">កំពុងស្កេនឈុតឆាកសំខាន់ៗ...</p>
+            <div class="w-60 h-1.5 bg-studio-800 rounded-full overflow-hidden">
+              <div id="ai-overlay-bar" class="h-full ai-btn-gradient transition-all duration-300" style="width: 10%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Controls Bar -->
+      <div class="h-12 px-3 sm:px-4 border-t border-studio-800/80 bg-studio-900/90 flex items-center justify-between gap-2 shrink-0">
+        <div class="font-mono text-[11px] sm:text-xs text-accent-cyan font-semibold min-w-[105px]" id="timecode-display">00:00.0 / 00:10.5</div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button onclick="seekTo(0)" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-800 transition" title="ទៅដើម">
+            <i data-lucide="skip-back" class="w-4 h-4"></i>
+          </button>
+          <button onclick="stepTime(-1)" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-800 transition" title="ថយក្រោយ 1 វិនាទី">
+            <i data-lucide="rewind" class="w-4 h-4"></i>
+          </button>
+          <button onclick="togglePlay()" id="btn-play-toggle" class="w-9 h-9 rounded-full bg-white text-studio-950 hover:bg-accent-cyan transition flex items-center justify-center shadow-lg">
+            <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+          </button>
+          <button onclick="stepTime(1)" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-800 transition" title="ទៅមុខ 1 វិនាទី">
+            <i data-lucide="fast-forward" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 justify-end">
+          <button onclick="toggleMuteAll()" id="btn-mute-toggle" class="p-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 text-zinc-300 transition" title="បិទ/បើកសំឡេង">
+            <i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+          </button>
+          <button onclick="addNewCaptionAtPlayhead()" class="px-2.5 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1">
+            <i data-lucide="type" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span class="hidden sm:inline">+ អក្សរ</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== RIGHT PANEL: INSPECTOR & AI COPILOT ==================== -->
+    <aside id="right-panel" class="w-[295px] shrink-0 bg-studio-900 border-l border-studio-700/70 flex flex-col min-h-0">
+      <div class="h-10 px-3.5 border-b border-studio-700/70 flex items-center justify-between shrink-0">
+        <span class="text-xs font-bold text-white flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-accent-cyan"></i>
+          <span data-i18n="inspectorTitle">កែសម្រួលឈុត (Inspector)</span>
+        </span>
+        <span id="selected-clip-badge" class="text-[10px] px-2 py-0.5 rounded bg-studio-800 text-zinc-300 truncate max-w-[115px]">មិនទាន់ជ្រើស</span>
+      </div>
+
+      <div id="inspector-body" class="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <!-- Clip Properties -->
+        <div id="clip-inspector-section" class="space-y-3">
+          <div class="space-y-1.5">
+            <label class="text-[11px] text-zinc-400">ឈ្មោះឈុតវីដេអូ</label>
+            <input id="insp-name" type="text" oninput="updateSelectedClip('name', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-xs text-white focus:border-accent-cyan focus:outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]">
+                <span class="text-zinc-400">រយៈពេល (s)</span>
+                <span id="insp-dur-val" class="font-mono text-accent-cyan">3.5s</span>
+              </div>
+              <input id="insp-duration" type="range" min="1" max="30" step="0.5" oninput="updateSelectedClip('duration', parseFloat(this.value))" class="w-full" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]">
+                <span class="text-zinc-400">ល្បឿន (Speed)</span>
+                <span id="insp-speed-val" class="font-mono text-accent-cyan">1.0x</span>
+              </div>
+              <input id="insp-speed" type="range" min="0.5" max="2.5" step="0.1" oninput="updateSelectedClip('speed', parseFloat(this.value))" class="w-full" />
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-[11px] text-zinc-400">បែបផែនប្តូរឈុត (Transition)</label>
+            <select id="insp-transition" onchange="updateSelectedClip('transition', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-xs text-white focus:border-accent-cyan focus:outline-none">
+              <option value="none">គ្មាន (Cut ធម្មតា)</option>
+              <option value="fade">រលាយចូល (Crossfade)</option>
+              <option value="zoom">ពង្រីករហ័ស (Zoom In)</option>
+              <option value="flash">ភ្លឺភ្លែត (White Flash)</option>
+              <option value="slide">រំកិលចូល (Slide Left)</option>
+            </select>
+          </div>
+
+          <!-- Color Sliders -->
+          <div class="pt-2 border-t border-studio-800 space-y-2.5">
+            <div class="text-[11px] font-bold text-zinc-300">កែពណ៌ឈុតនេះ (Color)</div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]"><span class="text-zinc-400">ពន្លឺ (Brightness)</span><span id="insp-bright-val" class="font-mono">100%</span></div>
+              <input id="insp-brightness" type="range" min="50" max="160" value="100" oninput="updateSelectedClipColor('brightness', this.value)" class="w-full" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]"><span class="text-zinc-400">កម្រិតច្បាស់ (Contrast)</span><span id="insp-contrast-val" class="font-mono">100%</span></div>
+              <input id="insp-contrast" type="range" min="60" max="170" value="100" oninput="updateSelectedClipColor('contrast', this.value)" class="w-full" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]"><span class="text-zinc-400">ពណ៌ដិត (Saturation)</span><span id="insp-sat-val" class="font-mono">100%</span></div>
+              <input id="insp-saturation" type="range" min="0" max="200" value="100" oninput="updateSelectedClipColor('saturation', this.value)" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Caption Editor Section -->
+        <div class="pt-3 border-t border-studio-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-amber-300 flex items-center gap-1">
+              <i data-lucide="type" class="w-3.5 h-3.5"></i>
+              <span>កែអក្សររត់ (Caption)</span>
+            </span>
+            <button onclick="deleteSelectedCaption()" class="text-[10px] text-rose-400 hover:underline">លុបអក្សរ</button>
+          </div>
+          <input id="cap-text-input" type="text" placeholder="ជ្រើសរើសអក្សរលើ Timeline ដើម្បីកែ..." oninput="updateSelectedCaption('text', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-xs text-white focus:border-amber-400 focus:outline-none" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="cap-style-input" onchange="updateSelectedCaption('style', this.value)" class="px-2 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-[11px] text-white">
+              <option value="viral">Viral លឿង-ខ្មៅ</option>
+              <option value="neon">Neon ខៀវភ្លឺ</option>
+              <option value="cinema">ភាពយន្តសស្អាត</option>
+              <option value="box">ប្រអប់ទាន់សម័យ</option>
+            </select>
+            <input id="cap-size-input" type="number" min="20" max="80" value="44" oninput="updateSelectedCaption('size', parseInt(this.value)||44)" class="px-2 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-[11px] text-white font-mono" />
+          </div>
+        </div>
+
+        <!-- Mini AI Copilot Box -->
+        <div class="pt-3 border-t border-studio-800 space-y-2">
+          <div class="text-[11px] font-bold text-violet-300 flex items-center gap-1.5">
+            <i data-lucide="message-square-sparkles" class="w-3.5 h-3.5"></i>
+            <span>ជំនួយការ AI កែបន្ថែមរហ័ស</span>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="copilot-input" type="text" onkeydown="if(event.key==='Enter') runCopilotCommand()" placeholder="ឧ. បន្ថែមពន្លឺ / ធ្វើឱ្យលឿន..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-studio-950 border border-studio-700 text-[11px] text-white focus:border-violet-400 focus:outline-none" />
+            <button onclick="runCopilotCommand()" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== BOTTOM MULTI-TRACK TIMELINE (WITH FILMSTRIP THUMBNAILS) ==================== -->
+  <section id="timeline-section" class="h-[235px] shrink-0 bg-studio-900 border-t border-studio-700/80 flex flex-col select-none z-20">
+    <!-- Timeline Toolbar -->
+    <div class="h-10 px-3 border-b border-studio-800 flex items-center justify-between gap-2 shrink-0 bg-studio-950/60 overflow-x-auto">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="splitClipAtPlayhead()" class="px-2.5 py-1 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-[11px] font-bold text-accent-cyan flex items-center gap-1.5 transition" title="កាត់ឈុតត្រង់បន្ទាត់ខៀវ">
+          <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
+          <span>កាត់ត្រង់នេះ (Split)</span>
+        </button>
+        <button onclick="duplicateSelectedClip()" class="px-2.5 py-1 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">ចម្លង</span>
+        </button>
+        <button onclick="deleteSelectedClip()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-medium text-rose-300 flex items-center gap-1 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">លុប</span>
+        </button>
+        <div class="h-4 w-px bg-studio-700 mx-0.5"></div>
+        <button onclick="shuffleAndAutoEdit()" class="px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-[11px] font-semibold text-violet-300 flex items-center gap-1 transition">
+          <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+          <span>AI តម្រៀបថ្មី</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-[11px] text-zinc-400 shrink-0">
+        <span class="hidden md:inline text-[10px] text-zinc-500">អូសគែមឈុតដើម្បីកាត់ប្រវែង</span>
+        <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+        <input id="timeline-zoom" type="range" min="25" max="100" value="54" oninput="state.pxPerSec = parseInt(this.value); renderTimeline();" class="w-20 sm:w-24" />
+        <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+      </div>
+    </div>
+
+    <!-- Tracks Area -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Track Headers -->
+      <div class="w-24 sm:w-28 shrink-0 bg-studio-950 border-r border-studio-800 flex flex-col text-[10px] font-semibold text-zinc-400">
+        <div class="h-6 border-b border-studio-800 px-2.5 flex items-center text-zinc-500">TIME</div>
+        <div class="h-16 border-b border-studio-800 px-2.5 flex items-center gap-1.5 text-accent-cyan">
+          <i data-lucide="video" class="w-3.5 h-3.5 shrink-0"></i>
+          <span class="truncate">វីដេអូ (V1)</span>
+        </div>
+        <div class="h-10 border-b border-studio-800 px-2.5 flex items-center gap-1.5 text-amber-400">
+          <i data-lucide="type" class="w-3.5 h-3.5 shrink-0"></i>
+          <span class="truncate">អក្សរ (T1)</span>
+        </div>
+        <div class="flex-1 px-2.5 flex items-center gap-1.5 text-emerald-400">
+          <i data-lucide="music" class="w-3.5 h-3.5 shrink-0"></i>
+          <span class="truncate">ភ្លេង AI</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Tracks Canvas -->
+      <div id="timeline-scroll" class="flex-1 overflow-x-auto overflow-y-hidden relative bg-studio-950/40"
+           onmousedown="handleTimelineScrubStart(event)"
+           ontouchstart="handleTimelineTouchStart(event)">
+        <div id="timeline-inner" class="relative h-full min-w-full">
+          <!-- Time Ruler -->
+          <div id="timeline-ruler" class="h-6 border-b border-studio-800 relative timeline-ruler flex items-end text-[9px] font-mono text-zinc-500"></div>
+
+          <!-- Video Track V1 (Real Filmstrip Thumbnails!) -->
+          <div id="track-video" class="h-16 border-b border-studio-800/80 relative flex items-center"></div>
+
+          <!-- Text Track T1 -->
+          <div id="track-text" class="h-10 border-b border-studio-800/80 relative flex items-center"></div>
+
+          <!-- Audio Track A1 -->
+          <div id="track-audio" class="h-12 relative flex items-center px-0"></div>
+
+          <!-- Playhead -->
+          <div id="playhead" class="absolute top-0 bottom-0 w-0.5 bg-accent-cyan playhead-line z-30 pointer-events-none" style="left: 0px;">
+            <div class="w-3 h-3 -ml-[5px] bg-accent-cyan rotate-45 -mt-1 rounded-[2px]"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL 1: EXPORT REAL VIDEO ==================== -->
+  <div id="export-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="film" class="w-5 h-5 text-accent-cyan"></i>
+          <span>នាំចេញវីដេអូ (Export Pro)</span>
+        </h3>
+        <button onclick="closeExportModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-studio-900 border border-studio-700 rounded-xl p-2.5">
+            <div class="text-zinc-400 text-[10px]">ខ្នាតវីដេអូ</div>
+            <div class="font-bold text-white mt-0.5" id="export-aspect-info">16:9 HD</div>
+          </div>
+          <div class="bg-studio-900 border border-studio-700 rounded-xl p-2.5">
+            <div class="text-zinc-400 text-[10px]">រយៈពេលសរុប</div>
+            <div class="font-bold text-accent-cyan font-mono mt-0.5" id="export-dur-info">00:10.5</div>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-zinc-300 font-semibold">គុណភាពវីដេអូ</label>
+          <select id="export-quality" class="w-full px-3 py-2 rounded-xl bg-studio-900 border border-studio-700 text-white">
+            <option value="8000000">1080p Full HD Pro (8 Mbps)</option>
+            <option value="14000000">4K Ultra AI Enhanced (14 Mbps)</option>
+            <option value="4000000">720p រហ័សសម្រាប់បណ្តាញសង្គម</option>
+          </select>
+        </div>
+
+        <div id="export-progress-wrap" class="hidden space-y-2 bg-studio-900/90 border border-studio-700 rounded-xl p-3">
+          <div class="flex justify-between text-[11px]">
+            <span id="export-status-text" class="text-accent-cyan font-semibold">កំពុង Render វីដេអូ និងភ្លេង...</span>
+            <span id="export-percent" class="font-mono font-bold">0%</span>
+          </div>
+          <div class="w-full h-2 bg-studio-800 rounded-full overflow-hidden">
+            <div id="export-bar" class="h-full ai-btn-gradient transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeExportModal()" class="px-4 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 text-xs font-semibold">បោះបង់</button>
+        <button onclick="startRealVideoExport()" id="btn-start-export" class="px-5 py-2 rounded-xl ai-btn-gradient text-white text-xs font-bold shadow-lg flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>ចាប់ផ្តើមនាំចេញ (.WebM)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: LIVE CAMERA RECORDER ==================== -->
+  <div id="camera-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="camera" class="w-5 h-5 text-rose-400"></i>
+          <span>ថតវីដេអូផ្ទាល់ចូលក្នុងកម្មវិធីកាត់ត</span>
+        </h3>
+        <button onclick="closeCameraModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="relative rounded-xl overflow-hidden bg-black aspect-video border border-studio-700 flex items-center justify-center">
+        <video id="camera-live-preview" autoplay muted playsinline class="w-full h-full object-cover"></video>
+        <div id="cam-rec-badge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 animate-pulse">
+          <span class="w-2 h-2 rounded-full bg-white"></span>
+          <span id="cam-rec-timer">REC 00:00</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <p class="text-[11px] text-zinc-400">ថតឈុតខ្លីៗ រួចវានឹងចូលទៅកាន់អេក្រង់កាត់តភ្លាម!</p>
+        <div class="flex gap-2">
+          <button onclick="closeCameraModal()" class="px-3.5 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 text-xs font-semibold">បិទ</button>
+          <button onclick="toggleCameraRecording()" id="btn-cam-record" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="circle" class="w-3.5 h-3.5 fill-current"></i>
+            <span>ចាប់ផ្តើមថត</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: ANDROID APK BUILDER & PWA GUIDE ==================== -->
+  <div id="apk-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-modal w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-studio-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">បំប្លែងកម្មវិធីនេះទៅជាឯកសារ Android (.APK)</h3>
+            <p class="text-[11px] text-zinc-400">ដំឡើងប្រើដូច App ពិតប្រាកដលើទូរស័ព្ទ Android ដោយប្រើ Capacitor ឬ PWABuilder</p>
+          </div>
+        </div>
+        <button onclick="closeApkModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-3 text-xs">
+        <div class="bg-studio-900/90 border border-studio-700 rounded-xl p-3.5 space-y-2.5">
+          <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-center leading-5 text-[11px]">1</span>
+            <span>វិធី Pro: បង្កើត APK ដោយ Capacitor</span>
+          </div>
+          <p class="text-[11px] text-zinc-300 leading-relaxed">
+            ដាក់ឯកសារ <code class="text-accent-cyan">novacut_ai_studio.html</code> (ប្តូរឈ្មោះជា <code class="text-accent-cyan">index.html</code>) ចូលក្នុង Folder <code class="text-accent-cyan">www/</code> រួចដំណើរការពាក្យបញ្ជា៖
+          </p>
+          <pre class="bg-studio-950 border border-studio-800 rounded-lg p-2.5 text-[10px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">npm init -y
+npm install @capacitor/core @capacitor/cli @capacitor/android
+npx cap init "NovaCut AI" "com.novacut.ai" --web-dir www
+npx cap add android
+npx cap sync
+npx cap open android</pre>
+          <p class="text-[10px] text-zinc-400">ក្នុង Android Studio ចុច <b>Build → Build APK(s)</b> អ្នកនឹងទទួលបានឯកសារ <code>app-debug.apk</code> ភ្លាម!</p>
+        </div>
+
+        <div class="bg-studio-900/90 border border-studio-700 rounded-xl p-3.5 space-y-2.5">
+          <div class="font-bold text-accent-cyan flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-accent-cyan/20 text-center leading-5 text-[11px]">2</span>
+            <span>វិធីរហ័ស (មិនបាច់សរសេរកូដ)</span>
+          </div>
+          <ol class="text-[11px] text-zinc-300 space-y-2 list-decimal list-inside leading-relaxed">
+            <li>បង្ហោះឯកសារ HTML នេះឡើង <b>Netlify Drop</b>, <b>Vercel</b> ឬ <b>GitHub Pages</b> (ឥតគិតថ្លៃ)។</li>
+            <li>ទាញយកឯកសារ <code class="text-amber-300">manifest.json</code> ខាងក្រោមដាក់ក្បែរគ្នា។</li>
+            <li>ចូលទៅកាន់ <b>pwabuilder.com</b> ឬ <b>median.co</b> រួចដាក់ Link វេបសាយរបស់អ្នក។</li>
+            <li>ចុច <b>Package for Android → Download APK</b> ដើម្បីទាញយកឯកសារ <b>.APK</b> ដំឡើងលើទូរស័ព្ទភ្លាមៗ!</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="bg-studio-900/90 border border-violet-500/30 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs">
+          <div class="font-bold text-white">ឯកសារជំនួយសម្រាប់ Build APK ស្វ័យប្រវត្តិ</div>
+          <div class="text-[11px] text-zinc-400">ទាញយកឯកសារកំណត់រចនាសម្ព័ន្ធ Android Manifest និង Capacitor Config</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="downloadApkHelperFile('manifest')" class="px-3 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="file-code" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>manifest.json</span>
+          </button>
+          <button onclick="downloadApkHelperFile('capacitor')" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+            <span>capacitor.config.json</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed bottom-6 right-6 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Offscreen Active Video Pool (Visually hidden but NOT display:none so frames always decode!) -->
+  <div id="active-video-pool" aria-hidden="true"></div>
+
+  <!-- ==================== CORE APPLICATION ENGINE ==================== -->
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & I18N
+    // =========================================================================
+    const state = {
+      lang: 'km',
+      aspectRatio: '16:9',
+      canvasWidth: 1280,
+      canvasHeight: 720,
+      isPlaying: false,
+      currentTime: 0,
+      pxPerSec: 54,
+      mediaBin: [],     // { id, name, type:'demo'|'file', src, videoEl, duration, color, theme, thumb, filmstrip:[] }
+      timeline: [],     // { id, mediaId, name, duration, trimStart, speed, transition, color:{brightness,contrast,saturation} }
+      captions: [],     // { id, text, start, duration, style, size }
+      selectedClipId: null,
+      selectedCaptionId: null,
+      globalLut: 'none',
+      globalFx: {
+        upscale: false,
+        letterbox: false,
+        vignette: true,
+        grain: false,
+        beatPulse: false,
+        glitch: false
+      },
+      audio: {
+        enabled: true,
+        mutedAll: false,
+        preset: 'energetic',
+        volume: 0.65,
+        videoVolume: 1.0,
+        bpm: 124
+      }
+    };
+
+    const translations = {
+      km: {
+        tagline: 'ស្ទូឌីយ៉ូកាត់តវីដេអូ AI ជំនាន់ថ្មី',
+        btnApk: 'ទាញយក APK',
+        btnExport: 'នាំចេញ',
+        tabAiPro: 'AI កាត់ Pro',
+        tabMedia: 'វីដេអូ',
+        tabProTools: 'AI ពិសេស',
+        tabAudio: 'ភ្លេង AI',
+        aiDirectorTitle: 'មុខងារ PRO: AI កាត់វីដេអូតាម Prompt',
+        aiDirectorDesc: 'ដាក់វីដេអូប៉ុន្មានក៏បាន រួចសរសេរ Prompt ខ្មែរ ឬអង់គ្លេស — AI នឹងកាត់ឈុតល្អៗ ប្តូរខ្នាត ដាក់ពណ៌ ភ្លេង និងអក្សររត់ស្វ័យប្រវត្តិ!',
+        uploadUnlimited: 'ចុចដាក់វីដេអូគ្មានដែនកំណត់ (MP4/MOV/WebM)',
+        promptLabel: 'សរសេរ Prompt បញ្ជា AI (ខ្មែរ ឬ អង់គ្លេស):',
+        quickPrompts: 'គំរូ Prompt រហ័ស (ចុចដើម្បីប្រើ)',
+        btnRunAi: 'ចាប់ផ្តើមឱ្យ AI កាត់វីដេអូស្វ័យប្រវត្តិ',
+        aiReportTitle: 'របាយការណ៍វិភាគរបស់ AI Director',
+        addVideos: 'ដាក់វីដេអូ',
+        betterThanCapcut: 'មុខងារ AI ទំនើបលើស CapCut',
+        inspectorTitle: 'កែសម្រួលឈុត (Inspector)'
+      },
+      en: {
+        tagline: 'Next-Gen AI Video Editing Studio',
+        btnApk: 'Get APK',
+        btnExport: 'Export',
+        tabAiPro: 'AI Pro Cut',
+        tabMedia: 'Media',
+        tabProTools: 'AI Tools',
+        tabAudio: 'AI Music',
+        aiDirectorTitle: 'PRO MODE: AI Prompt-to-Video Editor',
+        aiDirectorDesc: 'Drop unlimited videos and write any prompt in Khmer or English — AI selects best scenes, auto-cuts, reframes, color grades, syncs beats, and adds captions!',
+        uploadUnlimited: 'Upload Unlimited Videos (MP4/MOV/WebM)',
+        promptLabel: 'Write AI Editing Prompt (Khmer or English):',
+        quickPrompts: 'Quick Prompt Presets (Click to fill)',
+        btnRunAi: 'Auto-Edit Videos with AI Director',
+        aiReportTitle: 'AI Director Analysis Log',
+        addVideos: 'Add Videos',
+        betterThanCapcut: 'Next-Gen AI Features Beyond CapCut',
+        inspectorTitle: 'Clip Inspector'
+      }
+    };
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'km' ? 'en' : 'km';
+      document.getElementById('lang-label').textContent = state.lang === 'km' ? 'ខ្មែរ/EN' : 'EN/ខ្មែរ';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (translations[state.lang][key]) {
+          if (key === 'tabMedia') {
+            el.innerHTML = `${translations[state.lang][key]} (<span id="media-count-badge">${state.mediaBin.length}</span>)`;
+          } else {
+            el.textContent = translations[state.lang][key];
+          }
+        }
+      });
+      showToast(state.lang === 'km' ? 'បានប្តូរទៅភាសាខ្មែរ' : 'Switched to English UI');
+    }
+
+    // =========================================================================
+    // 2. CANVAS FIT SIZING (GUARANTEES VIDEO IS ALWAYS BIG, CRISP & VISIBLE)
+    // =========================================================================
+    const canvas = document.getElementById('preview-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function fitCanvasToViewport() {
+      const container = document.getElementById('viewport-container');
+      const frame = document.getElementById('canvas-frame');
+      if (!container || !frame) return;
+
+      const pad = window.innerWidth < 640 ? 16 : 32;
+      const availW = Math.max(240, container.clientWidth - pad);
+      const availH = Math.max(180, container.clientHeight - pad);
+      const ratio = state.canvasWidth / state.canvasHeight;
+
+      let targetW = availW;
+      let targetH = targetW / ratio;
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = targetH * ratio;
+      }
+
+      frame.style.width = Math.floor(targetW) + 'px';
+      frame.style.height = Math.floor(targetH) + 'px';
+    }
+
+    window.addEventListener('resize', () => {
+      fitCanvasToViewport();
+      renderPreviewFrame(state.currentTime);
+    });
+
+    // =========================================================================
+    // 3. DEMO VIDEO SCENES + PRE-RENDERED FILMSTRIP THUMBNAILS
+    // =========================================================================
+    const DEMO_SCENES = [
+      { id: 'demo-1', name: 'ថ្ងៃលិចអង្គរវត្ត (Angkor Sunset)', duration: 5.0, theme: 'angkor', color: '#f59e0b' },
+      { id: 'demo-2', name: 'រាត្រីភ្នំពេញ Neon (Phnom Penh Night)', duration: 5.0, theme: 'neon', color: '#ec4899' },
+      { id: 'demo-3', name: 'ទេសភាពភ្នំ Drone (Aerial Mountain)', duration: 5.0, theme: 'mountain', color: '#06b6d4' },
+      { id: 'demo-4', name: 'កាហ្វេព្រឹកព្រលឹម (Aesthetic Cafe)', duration: 5.0, theme: 'cafe', color: '#8b5cf6' }
+    ];
+
+    function generateDemoFilmstrip(theme) {
+      const strip = [];
+      try {
+        const tc = document.createElement('canvas');
+        tc.width = 160;
+        tc.height = 90;
+        const tctx = tc.getContext('2d');
+        [0.4, 1.8, 3.2, 4.5].forEach(t => {
+          drawProceduralDemoSceneOnCtx(tctx, theme, 160, 90, t);
+          strip.push(tc.toDataURL('image/jpeg', 0.65));
+        });
+      } catch (e) {}
+      return strip;
+    }
+
+    function initDemoMedia() {
+      DEMO_SCENES.forEach(s => {
+        const filmstrip = generateDemoFilmstrip(s.theme);
+        state.mediaBin.push({
+          id: s.id,
+          name: s.name,
+          type: 'demo',
+          duration: s.duration,
+          theme: s.theme,
+          color: s.color,
+          thumb: filmstrip[0] || null,
+          filmstrip: filmstrip
+        });
+      });
+
+      // Add initial 3 demo clips onto the timeline so video is immediately visible!
+      addMediaToTimeline('demo-1', 3.5, 'fade');
+      addMediaToTimeline('demo-2', 3.5, 'zoom');
+      addMediaToTimeline('demo-3', 3.5, 'slide');
+
+      state.captions.push({
+        id: 'cap-' + Date.now(),
+        text: 'សូមស្វាគមន៍មកកាន់ NovaCut AI Pro ✨',
+        start: 0.3,
+        duration: 3.0,
+        style: 'viral',
+        size: 46
+      });
+
+      selectClip(state.timeline[0].id);
+      renderMediaBin();
+      renderTimeline();
+      updateAiLoadedStatus();
+      fitCanvasToViewport();
+      renderPreviewFrame(0);
+    }
+
+    // =========================================================================
+    // 4. REAL MULTI-VIDEO UPLOAD, DRAG-DROP & FILMSTRIP DECODER
+    // =========================================================================
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('drop-overlay').classList.remove('hidden');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('drop-overlay').classList.add('hidden');
+    }
+
+    function handleVideoDrop(e) {
+      e.preventDefault();
+      document.getElementById('drop-overlay').classList.add('hidden');
+      const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('video/'));
+      if (files.length > 0) {
+        ingestVideoFiles(files);
+      } else {
+        showToast('សូមទម្លាក់ឯកសារវីដេអូ (MP4, MOV, WebM)!', 'warn');
+      }
+    }
+
+    function handleVideoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length > 0) ingestVideoFiles(files);
+      event.target.value = '';
+    }
+
+    function ingestVideoFiles(files) {
+      pausePlayback();
+      // Check if timeline currently ONLY has demo clips — if so, auto-replace with user's real videos so they see them immediately!
+      const timelineHasOnlyDemos = state.timeline.every(c => {
+        const m = state.mediaBin.find(x => x.id === c.mediaId);
+        return !m || m.type === 'demo';
+      });
+      let clearedDemosForUser = false;
+      let loadedCount = 0;
+
+      files.forEach((file, idx) => {
+        const url = URL.createObjectURL(file);
+        const videoEl = document.createElement('video');
+        videoEl.src = url;
+        videoEl.playsInline = true;
+        videoEl.preload = 'auto';
+        videoEl.crossOrigin = 'anonymous';
+        videoEl.volume = state.audio.mutedAll ? 0 : state.audio.videoVolume;
+        // Put in offscreen active pool (NOT display:none!)
+        document.getElementById('active-video-pool').appendChild(videoEl);
+
+        // Whenever this video finishes seeking, redraw canvas immediately so frame is NEVER black!
+        videoEl.addEventListener('seeked', () => {
+          if (!state.isPlaying) {
+            renderPreviewFrame(state.currentTime);
+          }
+        });
+
+        const finalizeLoad = () => {
+          if (videoEl.dataset.loaded) return;
+          videoEl.dataset.loaded = '1';
+
+          const mediaId = 'vid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          const dur = isFinite(videoEl.duration) && videoEl.duration > 0.2 ? videoEl.duration : 6.0;
+          const colors = ['#06b6d4', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b'];
+
+          const mediaItem = {
+            id: mediaId,
+            name: (file.name || `វីដេអូថ្មី #${idx + 1}`).replace(/\.[^/.]+$/, ''),
+            type: 'file',
+            src: url,
+            videoEl: videoEl,
+            duration: dur,
+            color: colors[(state.mediaBin.length + idx) % colors.length],
+            thumb: null,
+            filmstrip: []
+          };
+
+          state.mediaBin.unshift(mediaItem);
+
+          // Immediately place uploaded video on Timeline so user SEES it in the cutting area!
+          if (timelineHasOnlyDemos && !clearedDemosForUser) {
+            state.timeline = [];
+            clearedDemosForUser = true;
+          }
+          const newClip = addMediaToTimeline(mediaId, parseFloat(Math.min(dur, 12.0).toFixed(1)), idx === 0 ? 'none' : 'fade');
+
+          // Extract real filmstrip thumbnails asynchronously using a helper video element
+          extractRealVideoFilmstrip(url, dur, (frames) => {
+            if (frames.length > 0) {
+              mediaItem.thumb = frames[0];
+              mediaItem.filmstrip = frames;
+              renderMediaBin();
+              renderTimeline();
+            }
+          });
+
+          loadedCount++;
+          if (loadedCount === 1 && newClip) {
+            selectClip(newClip.id);
+            seekTo(0);
+          } else {
+            renderTimeline();
+          }
+          renderMediaBin();
+          updateAiLoadedStatus();
+
+          if (loadedCount === files.length) {
+            showToast(`បានបញ្ចូលវីដេអូ ${files.length} ឯកសារចូលអេក្រង់កាត់តភ្លាមៗ! 🎬`);
+            appendAiLog(`🎬 បានដាក់វីដេអូពិត <b>${files.length}</b> ឯកសារចូល Timeline រួចរាល់! អ្នកអាចចុច Play មើល ឬសរសេរ Prompt ឱ្យ AI កាត់បន្ថែម។`);
+            // Kickstart decode of frame 0
+            try { videoEl.currentTime = 0.05; } catch (e) {}
+          }
+        };
+
+        videoEl.addEventListener('loadeddata', finalizeLoad, { once: true });
+        videoEl.addEventListener('loadedmetadata', () => {
+          setTimeout(finalizeLoad, 250);
+        }, { once: true });
+      });
+    }
+
+    function extractRealVideoFilmstrip(url, duration, callback) {
+      const helperVid = document.createElement('video');
+      helperVid.src = url;
+      helperVid.muted = true;
+      helperVid.playsInline = true;
+      helperVid.preload = 'auto';
+
+      const times = [
+        Math.min(0.15, duration * 0.1),
+        duration * 0.35,
+        duration * 0.65,
+        Math.max(0, duration * 0.9 - 0.1)
+      ];
+      const frames = [];
+      let i = 0;
+
+      const tc = document.createElement('canvas');
+      tc.width = 160;
+      tc.height = 90;
+      const tctx = tc.getContext('2d');
+
+      const captureNext = () => {
+        if (i >= times.length) {
+          helperVid.src = '';
+          callback(frames);
+          return;
+        }
+        helperVid.currentTime = times[i];
+      };
+
+      helperVid.onseeked = () => {
+        try {
+          tctx.drawImage(helperVid, 0, 0, 160, 90);
+          frames.push(tc.toDataURL('image/jpeg', 0.65));
+        } catch (e) {}
+        i++;
+        captureNext();
+      };
+
+      helperVid.onloadeddata = () => captureNext();
+      helperVid.onerror = () => callback(frames);
+    }
+
+    // =========================================================================
+    // 5. LIVE CAMERA RECORDER (RECORD VIDEO DIRECTLY INTO EDITOR)
+    // =========================================================================
+    let camStream = null;
+    let camRecorder = null;
+    let camChunks = [];
+    let camTimerInt = null;
+    let camSec = 0;
+
+    async function openCameraModal() {
+      pausePlayback();
+      document.getElementById('camera-modal').classList.remove('hidden');
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        document.getElementById('camera-live-preview').srcObject = camStream;
+      } catch (err) {
+        showToast('មិនអាចបើកកាមេរ៉ាបានទេ! សូមអនុញ្ញាតសិទ្ធិ Camera ឬជ្រើសឯកសារវីដេអូជំនួស។', 'warn');
+        closeCameraModal();
+      }
+    }
+
+    function closeCameraModal() {
+      if (camRecorder && camRecorder.state === 'recording') camRecorder.stop();
+      if (camTimerInt) { clearInterval(camTimerInt); camTimerInt = null; }
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+      document.getElementById('cam-rec-badge').classList.add('hidden');
+      document.getElementById('camera-modal').classList.add('hidden');
+    }
+
+    function toggleCameraRecording() {
+      const btn = document.getElementById('btn-cam-record');
+      const badge = document.getElementById('cam-rec-badge');
+
+      if (!camRecorder || camRecorder.state === 'inactive') {
+        if (!camStream) return;
+        camChunks = [];
+        camRecorder = new MediaRecorder(camStream);
+        camRecorder.ondataavailable = e => { if (e.data.size > 0) camChunks.push(e.data); };
+        camRecorder.onstop = () => {
+          const blob = new Blob(camChunks, { type: 'video/webm' });
+          const file = new File([blob], `កាមេរ៉ា_${new Date().toLocaleTimeString().replace(/:/g,'-')}.webm`, { type: 'video/webm' });
+          ingestVideoFiles([file]);
+          closeCameraModal();
+        };
+        camRecorder.start();
+        camSec = 0;
+        badge.classList.remove('hidden');
+        document.getElementById('cam-rec-timer').textContent = 'REC 00:00';
+        camTimerInt = setInterval(() => {
+          camSec++;
+          document.getElementById('cam-rec-timer').textContent = `REC 00:${String(camSec).padStart(2, '0')}`;
+        }, 1000);
+        btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>បញ្ឈប់ និងដាក់កាត់</span>';
+        lucide.createIcons();
+      } else {
+        camRecorder.stop();
+        clearInterval(camTimerInt);
+        btn.innerHTML = '<i data-lucide="circle" class="w-3.5 h-3.5 fill-current"></i><span>ចាប់ផ្តើមថត</span>';
+        lucide.createIcons();
+      }
+    }
+
+    function updateAiLoadedStatus() {
+      const realVideos = state.mediaBin.filter(m => m.type === 'file').length;
+      const demoVideos = state.mediaBin.filter(m => m.type === 'demo').length;
+      const badge = document.getElementById('media-count-badge');
+      if (badge) badge.textContent = state.mediaBin.length;
+
+      const statusEl = document.getElementById('ai-loaded-status');
+      if (realVideos > 0) {
+        statusEl.innerHTML = `<span class="text-emerald-400 font-semibold">មានវីដេអូរបស់អ្នក ${realVideos} ឯកសារ</span> (+ ${demoVideos} ឈុតគំរូ) រួចរាល់សម្រាប់ AI កាត់!`;
+      } else {
+        statusEl.textContent = `មានវីដេអូសាកល្បងស្រាប់ ${demoVideos} ឈុត — ដាក់វីដេអូផ្ទាល់ខ្លួនបង្ហាញភ្លាម!`;
+      }
+    }
+
+    function renderMediaBin() {
+      const grid = document.getElementById('media-grid');
+      grid.innerHTML = '';
+      state.mediaBin.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'group bg-studio-850 border border-studio-700/80 hover:border-accent-cyan/70 rounded-xl overflow-hidden cursor-pointer transition flex flex-col';
+        card.onclick = () => {
+          const clip = addMediaToTimeline(item.id, Math.min(item.duration, 5.0), 'fade');
+          if (clip) selectClip(clip.id);
+          renderTimeline();
+          showToast(`បានបន្ថែម "${item.name}" ចូល Timeline`);
+        };
+
+        const previewHtml = item.thumb
+          ? `<img src="${item.thumb}" class="w-full h-full object-cover" />`
+          : `<div class="w-full h-full flex items-center justify-center" style="background: linear-gradient(135deg, ${item.color}55, #0d0e13);"><i data-lucide="film" class="w-6 h-6 text-white/80"></i></div>`;
+
+        card.innerHTML = `
+          <div class="h-20 relative overflow-hidden bg-black">
+            ${previewHtml}
+            <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 font-mono text-[9px] text-white">${item.duration.toFixed(1)}s</span>
+            <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${item.type === 'file' ? 'bg-emerald-500/85 text-white' : 'bg-violet-500/85 text-white'}">${item.type === 'file' ? 'VIDEO' : 'DEMO'}</span>
+            <div class="absolute inset-0 bg-accent-cyan/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+              <span class="px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-accent-cyan">+ ដាក់ចូល</span>
+            </div>
+          </div>
+          <div class="p-2">
+            <div class="text-[11px] font-semibold text-zinc-200 truncate">${item.name}</div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    function addMediaToTimeline(mediaId, customDuration = null, transition = 'fade', trimStart = 0, speed = 1.0) {
+      const media = state.mediaBin.find(m => m.id === mediaId);
+      if (!media) return null;
+      const clip = {
+        id: 'clip-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        mediaId: media.id,
+        name: media.name,
+        duration: customDuration || Math.min(media.duration, 4.5),
+        trimStart: trimStart,
+        speed: speed,
+        transition: transition,
+        color: { brightness: 100, contrast: 100, saturation: 100 }
+      };
+      state.timeline.push(clip);
+      return clip;
+    }
+
+    function addAllMediaToTimeline() {
+      const realFiles = state.mediaBin.filter(m => m.type === 'file');
+      const pool = realFiles.length > 0 ? realFiles : state.mediaBin;
+      pool.forEach(m => addMediaToTimeline(m.id, Math.min(m.duration, 4.5), 'fade'));
+      renderTimeline();
+      showToast(`បានបន្ថែមវីដេអូ ${pool.length} ឈុតចូល Timeline`);
+    }
+
+    // =========================================================================
+    // 6. AI PRO DIRECTOR (GEMINI 3 FLASH API + SMART LOCAL NLP FALLBACK)
+    // =========================================================================
+    const PROMPT_PRESETS = {
+      tiktok: 'កាត់វីដេអូទាំងអស់បញ្ចូលគ្នាឱ្យលឿន រស់រវើកបែប TikTok 9:16 ដាក់ពណ៌ភ្លឺច្បាស់ ភ្លេងញាក់តាមចង្វាក់ Beat Pulse និងដាក់អក្សររត់ខ្មែរស្វ័យប្រវត្តិ',
+      cinematic: 'កាត់វីដេអូបែបភាពយន្ត Cinematic 16:9 ដាក់ស៊ុមខ្មៅ 2.35:1 ពណ៌មាសអង្គរ ល្បឿនរលូន ភ្លេងភាពយន្ត Epic និងប្តូរឈុតរលាយចូលស្អាតៗ',
+      commercial: 'Make a high-converting commercial product promo video, fast dynamic zoom cuts, vivid bright color, energetic music, and Khmer + English viral captions',
+      emotional: 'កាត់វីដេអូបែបមនោសញ្ចេតនា យឺតៗ Slow-Mo ពណ៌ស្រទន់ ភ្លេង Lo-Fi កំសត់ៗ និងដាក់អក្សរខ្មែររ៉ូមែនទិក',
+      cyberpunk: 'Edit all videos into a Cyberpunk Neon action highlight reel, fast cuts, glitch RGB effect, phonk bass music, and glowing neon captions'
+    };
+
+    function applyPromptPreset(key) {
+      document.getElementById('ai-prompt-input').value = PROMPT_PRESETS[key];
+    }
+
+    function clearPrompt() {
+      document.getElementById('ai-prompt-input').value = '';
+    }
+
+    async function callGeminiEditPlan(userPrompt, sourcePool) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const clipSummary = sourcePool.map((m, i) => `Index ${i}: "${m.name}" (${m.duration.toFixed(1)}s)`).join(', ');
+      const systemText = "You are an expert AI Video Director like CapCut Pro. Given a user prompt in Khmer or English and a list of available video clips, return a JSON editing plan. Match the caption language to the user's prompt language (Khmer if Khmer prompt, English if English). Keep captions short, punchy, and viral.";
+
+      const payload = {
+        contents: [{
+          parts: [{
+            text: `User Editing Prompt: "${userPrompt}"\nAvailable Videos: ${clipSummary}\nCreate a dynamic multi-clip cut plan using ALL available videos.`
+          }]
+        }],
+        systemInstruction: { parts: [{ text: systemText }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              aspectRatio: { type: "STRING", enum: ["16:9", "9:16", "1:1"] },
+              lut: { type: "STRING", enum: ["none", "cinematic", "khmer-gold", "cyberpunk", "vivid", "noir"] },
+              music: { type: "STRING", enum: ["energetic", "cinematic", "lofi", "phonk"] },
+              letterbox: { type: "BOOLEAN" },
+              beatPulse: { type: "BOOLEAN" },
+              glitch: { type: "BOOLEAN" },
+              grain: { type: "BOOLEAN" },
+              captionStyle: { type: "STRING", enum: ["viral", "neon", "cinema", "box"] },
+              summaryKhmer: { type: "STRING" },
+              cuts: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    videoIndex: { type: "INTEGER" },
+                    trimStart: { type: "NUMBER" },
+                    duration: { type: "NUMBER" },
+                    speed: { type: "NUMBER" },
+                    transition: { type: "STRING", enum: ["none", "fade", "zoom", "flash", "slide"] }
+                  }
+                }
+              },
+              captions: {
+                type: "ARRAY",
+                items: { type: "STRING" }
+              }
+            }
+          }
+        }
+      };
+
+      // Exponential backoff (max 2 fast retries so UX stays snappy)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 9000);
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) return JSON.parse(txt);
+        } catch (err) {
+          if (attempt === 0) await new Promise(r => setTimeout(r, 1000));
+        }
+      }
+      return null;
+    }
+
+    async function runAiPromptDirector() {
+      const promptRaw = document.getElementById('ai-prompt-input').value.trim();
+      if (!promptRaw) {
+        showToast('សូមសរសេរ Prompt ជាភាសាខ្មែរ ឬអង់គ្លេសជាមុនសិន!', 'warn');
+        document.getElementById('ai-prompt-input').focus();
+        return;
+      }
+
+      pausePlayback();
+      const userVideos = state.mediaBin.filter(m => m.type === 'file');
+      const sourcePool = userVideos.length > 0 ? userVideos : state.mediaBin;
+
+      const overlay = document.getElementById('ai-processing-overlay');
+      const stepEl = document.getElementById('ai-overlay-step');
+      const barEl = document.getElementById('ai-overlay-bar');
+      const statusPill = document.getElementById('ai-status-pill');
+
+      overlay.classList.remove('hidden');
+      statusPill.textContent = 'AI កំពុងកាត់...';
+      statusPill.className = 'text-[10px] px-2 py-0.5 rounded bg-violet-500/25 text-violet-200 font-medium animate-pulse';
+
+      stepEl.textContent = `កំពុងវិភាគ Prompt និងវីដេអូទាំង ${sourcePool.length} ឯកសារ...`;
+      barEl.style.width = '25%';
+
+      // Try Gemini 3 Flash AI Director first, fallback seamlessly to local NLP if unavailable
+      let plan = await callGeminiEditPlan(promptRaw, sourcePool);
+      let usedGemini = !!plan;
+
+      barEl.style.width = '68%';
+      stepEl.textContent = 'កំពុងកាត់ត Smart-Cut ដាក់ពណ៌ និងស៊ីចង្វាក់ភ្លេង...';
+      await new Promise(r => setTimeout(r, 320));
+
+      if (!plan) {
+        // Local Intelligent Khmer + English NLP Fallback
+        const p = promptRaw.toLowerCase();
+        const isFast = /(លឿន|រហ័ស|រស់រវើក|ញាក់|tiktok|reels|shorts|fast|quick|energetic|hype|action|promo|commercial|ពាណិជ្ជកម្ម|លក់)/i.test(p);
+        const isSlow = /(យឺត|មនោសញ្ចេតនា|កំសត់|រ៉ូមែនទិក|slow|emotional|chill|calm|sad|relax|lofi)/i.test(p);
+        const isVertical = /(9:16|tiktok|reels|shorts|បញ្ឈរ|ទូរស័ព្ទ|vertical)/i.test(p);
+        const isSquare = /(1:1|ការ៉េ|square|instagram|facebook)/i.test(p);
+        const isCinematic = /(ភាពយន្ត|ស៊ីណេម៉ា|cinematic|cinema|movie|film|epic|vlog|ស៊ុមខ្មៅ)/i.test(p);
+        const isGold = /(មាស|អង្គរ|កក់ក្តៅ|gold|warm|sunset|khmer)/i.test(p);
+        const isCyber = /(cyberpunk|neon|glitch|អនាគត|ភ្លើង|phonk|gaming|រថយន្ត)/i.test(p);
+        const isVivid = /(ភ្លឺ|ច្បាស់|ស្រស់|bright|vivid|product|ផលិតផល|commercial|លក់)/i.test(p);
+        const isNoir = /(សខ្មៅ|ស-ខ្មៅ|បុរាណ|noir|black and white|b&w|vintage)/i.test(p);
+        const isKhmerPrompt = /[\u1780-\u17FF]/.test(promptRaw);
+
+        const aspectRatio = isVertical ? '9:16' : (isSquare ? '1:1' : '16:9');
+        const lut = isCyber ? 'cyberpunk' : (isGold ? 'khmer-gold' : (isNoir ? 'noir' : (isVivid ? 'vivid' : 'cinematic')));
+        const music = isCyber ? 'phonk' : (isSlow ? 'lofi' : (isCinematic ? 'cinematic' : 'energetic'));
+        const clipDur = isFast ? 2.4 : (isSlow ? 4.8 : 3.5);
+        const clipSpeed = isSlow ? 0.75 : (isFast ? 1.25 : 1.0);
+        const trs = isFast ? ['zoom', 'flash', 'slide'] : (isSlow ? ['fade'] : ['fade', 'zoom', 'slide']);
+
+        const cuts = [];
+        sourcePool.forEach((m, i) => {
+          cuts.push({
+            videoIndex: i,
+            trimStart: Math.min(m.duration * 0.1, 1.0),
+            duration: Math.min(clipDur, Math.max(1.5, m.duration / clipSpeed)),
+            speed: clipSpeed,
+            transition: trs[i % trs.length]
+          });
+        });
+
+        const captions = isKhmerPrompt
+          ? (isFast ? ['🔥 ឈុតពិសេសកាត់ដោយ AI Pro!', '⚡ រហ័ស ទាន់សម័យ ស៊ីចង្វាក់ភ្លេង', '✨ គុណភាពច្បាស់កម្រិត 4K', '🚀 NovaCut AI Studio']
+            : isSlow ? ['✨ អនុស្សាវរីយ៍ដ៏ស្រស់ស្អាត...', '💫 គ្រប់វិនាទីសុទ្ធតែមានន័យ', '🤍 រក្សាទុកជាការចងចាំ']
+            : ['🎬 វីដេអូកាត់តដោយ AI ស្វ័យប្រវត្តិ', '✨ ពណ៌ភាពយន្តស្អាតកម្រិត Pro', '🚀 NovaCut AI Studio'])
+          : ['🔥 AI AUTO-CUT HIGHLIGHT', '⚡ BEAT-SYNCED TRANSITIONS', '✨ PRO COLOR & 4K SHARP'];
+
+        plan = {
+          aspectRatio,
+          lut,
+          music,
+          letterbox: isCinematic && aspectRatio === '16:9',
+          beatPulse: isFast || isCyber,
+          glitch: isCyber,
+          grain: isCinematic || isNoir,
+          captionStyle: isCyber ? 'neon' : (isCinematic ? 'cinema' : 'viral'),
+          summaryKhmer: `AI បានកាត់តវីដេអូ ${sourcePool.length} ឯកសារតាមស្ទីល ${lut} និងភ្លេង ${music}`,
+          cuts,
+          captions
+        };
+      }
+
+      barEl.style.width = '100%';
+      stepEl.textContent = 'កំពុងបញ្ចប់ និងចាក់បង្ហាញវីដេអូ...';
+      await new Promise(r => setTimeout(r, 250));
+
+      // Apply AI Editing Plan
+      setAspectRatio(plan.aspectRatio || '16:9');
+      applyGlobalLut(plan.lut || 'cinematic');
+      toggleGlobalFx('letterbox', !!plan.letterbox, true);
+      toggleGlobalFx('beatPulse', !!plan.beatPulse, true);
+      toggleGlobalFx('glitch', !!plan.glitch, true);
+      toggleGlobalFx('grain', !!plan.grain, true);
+      toggleGlobalFx('upscale', true, true);
+      toggleGlobalFx('vignette', true, true);
+
+      selectAiMusic(plan.music || 'energetic');
+      state.audio.enabled = true;
+      document.getElementById('audio-enabled-toggle').checked = true;
+
+      state.timeline = [];
+      const cutsToApply = (Array.isArray(plan.cuts) && plan.cuts.length > 0) ? plan.cuts : sourcePool.map((_, i) => ({ videoIndex: i, trimStart: 0, duration: 3.5, speed: 1, transition: 'fade' }));
+
+      cutsToApply.forEach(cut => {
+        const idx = Math.max(0, Math.min(sourcePool.length - 1, parseInt(cut.videoIndex) || 0));
+        const media = sourcePool[idx];
+        const spd = Math.max(0.5, Math.min(2.5, parseFloat(cut.speed) || 1.0));
+        const trim = Math.max(0, Math.min(media.duration - 1, parseFloat(cut.trimStart) || 0));
+        const dur = Math.max(1.2, Math.min(12, parseFloat(cut.duration) || 3.2));
+        addMediaToTimeline(media.id, parseFloat(dur.toFixed(1)), cut.transition || 'fade', parseFloat(trim.toFixed(1)), parseFloat(spd.toFixed(2)));
+      });
+
+      // Apply AI Captions
+      state.captions = [];
+      const totalDur = getTotalDuration();
+      const capLines = (Array.isArray(plan.captions) && plan.captions.length > 0) ? plan.captions : ['✨ NovaCut AI Pro'];
+      const slotDur = totalDur / capLines.length;
+      capLines.forEach((line, i) => {
+        state.captions.push({
+          id: 'cap-ai-' + Date.now() + '-' + i,
+          text: String(line),
+          start: parseFloat((i * slotDur + 0.15).toFixed(2)),
+          duration: parseFloat(Math.max(1.2, slotDur - 0.25).toFixed(2)),
+          style: plan.captionStyle || 'viral',
+          size: state.aspectRatio === '9:16' ? 38 : 46
+        });
+      });
+
+      if (state.timeline.length > 0) selectClip(state.timeline[0].id);
+      if (state.captions.length > 0) selectCaption(state.captions[0].id);
+
+      renderTimeline();
+      seekTo(0);
+
+      overlay.classList.add('hidden');
+      statusPill.textContent = usedGemini ? 'Gemini AI ✓' : 'រួចរាល់ ✓';
+      statusPill.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold';
+
+      document.getElementById('ai-log-content').innerHTML = `
+        <div class="p-2.5 rounded-lg bg-studio-900 border border-violet-500/30 space-y-1">
+          <div class="text-accent-cyan font-bold">✨ ${plan.summaryKhmer || 'AI បានកាត់តវីដេអូរួចរាល់!'}</div>
+          <div>• <b>ឈុតកាត់ត៖</b> ${state.timeline.length} ឈុត (${getTotalDuration().toFixed(1)}s) • ខ្នាត ${state.aspectRatio}</div>
+          <div>• <b>ពណ៌ & ភ្លេង៖</b> LUT <i>${state.globalLut}</i> • ភ្លេង AI <i>${state.audio.preset}</i></div>
+          <div>• <b>អក្សររត់៖</b> បានបង្កើត Subtitle ចំនួន ${state.captions.length} ឈុត</div>
+        </div>
+      `;
+
+      showToast('AI បានកាត់តវីដេអូតាម Prompt រួចរាល់! កំពុងចាក់បង្ហាញ... 🎬');
+      startPlayback();
+    }
+
+    function appendAiLog(htmlMsg) {
+      const logEl = document.getElementById('ai-log-content');
+      const div = document.createElement('div');
+      div.innerHTML = htmlMsg;
+      logEl.prepend(div);
+    }
+
+    function runQuickProFeature(feat) {
+      if (feat === 'silence') {
+        state.timeline.forEach(c => {
+          c.duration = Math.max(1.4, parseFloat((c.duration * 0.72).toFixed(1)));
+          c.trimStart = parseFloat((c.trimStart + 0.3).toFixed(1));
+        });
+        renderTimeline();
+        showToast('AI បានកាត់ចោលចន្លោះស្ងៀមស្ងាត់ និងឈុតលើស 28%!');
+      } else if (feat === 'reframe') {
+        setAspectRatio('9:16');
+        showToast('AI Auto-Reframe បានប្តូរទៅខ្នាត 9:16 បញ្ឈរ!');
+      } else if (feat === 'captions') {
+        const total = getTotalDuration();
+        const phrases = ['🔥 វីដេអូគុណភាពខ្ពស់ដោយ AI', '✨ កាត់តលឿន ស្អាត ទាក់ទាញ', '🎬 NovaCut AI Studio Pro'];
+        state.captions = phrases.map((txt, i) => ({
+          id: 'cap-q-' + Date.now() + i,
+          text: txt,
+          start: parseFloat(((total / phrases.length) * i + 0.2).toFixed(1)),
+          duration: parseFloat(Math.max(1.5, (total / phrases.length) - 0.3).toFixed(1)),
+          style: 'viral',
+          size: 46
+        }));
+        renderTimeline();
+        showToast('បានបង្កើតអក្សររត់ខ្មែរ Viral Captions ស្វ័យប្រវត្តិ!');
+      }
+    }
+
+    function runCopilotCommand() {
+      const input = document.getElementById('copilot-input');
+      const cmd = input.value.trim();
+      if (!cmd) return;
+      input.value = '';
+
+      const clip = getSelectedClip();
+      if (/(ពន្លឺ|ភ្លឺ|bright)/i.test(cmd) && clip) {
+        clip.color.brightness = Math.min(160, clip.color.brightness + 18);
+        loadInspectorForClip(clip);
+        renderPreviewFrame(state.currentTime);
+        showToast('AI Copilot: បានបន្ថែមពន្លឺ +18%');
+      } else if (/(ងងឹត|dark)/i.test(cmd) && clip) {
+        clip.color.brightness = Math.max(55, clip.color.brightness - 18);
+        loadInspectorForClip(clip);
+        renderPreviewFrame(state.currentTime);
+        showToast('AI Copilot: បានបន្ថយពន្លឺ -18%');
+      } else if (/(លឿន|fast)/i.test(cmd)) {
+        state.timeline.forEach(c => { c.speed = Math.min(2.0, +(c.speed + 0.25).toFixed(2)); c.duration = Math.max(1.5, +(c.duration * 0.8).toFixed(1)); });
+        renderTimeline();
+        showToast('AI Copilot: បានបង្កើនល្បឿនវីដេអូ!');
+      } else if (/(យឺត|slow)/i.test(cmd)) {
+        state.timeline.forEach(c => { c.speed = Math.max(0.5, +(c.speed - 0.2).toFixed(2)); c.duration = +(c.duration * 1.25).toFixed(1); });
+        renderTimeline();
+        showToast('AI Copilot: បានបន្ថយល្បឿនទៅ Slow-Motion!');
+      } else if (/(ភាពយន្ត|cinema|bar)/i.test(cmd)) {
+        toggleGlobalFx('letterbox', true, true);
+        applyGlobalLut('cinematic');
+        showToast('AI Copilot: បានដាក់ស៊ុមភាពយន្ត និងពណ៌ Cinematic!');
+      } else {
+        document.getElementById('ai-prompt-input').value = cmd;
+        runAiPromptDirector();
+      }
+    }
+
+    // =========================================================================
+    // 7. ASPECT RATIO, LUTS & GLOBAL FX
+    // =========================================================================
+    function setAspectRatio(ratio) {
+      state.aspectRatio = ratio;
+      if (ratio === '16:9') { state.canvasWidth = 1280; state.canvasHeight = 720; }
+      else if (ratio === '9:16') { state.canvasWidth = 720; state.canvasHeight = 1280; }
+      else { state.canvasWidth = 960; state.canvasHeight = 960; }
+
+      canvas.width = state.canvasWidth;
+      canvas.height = state.canvasHeight;
+      document.getElementById('monitor-res-badge').textContent = `${state.canvasWidth}×${state.canvasHeight} • ${ratio}`;
+
+      document.querySelectorAll('.ratio-btn').forEach(btn => {
+        const active = btn.getAttribute('data-ratio') === ratio;
+        btn.className = active
+          ? 'ratio-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/40'
+          : 'ratio-btn px-2 py-0.5 rounded text-[11px] font-semibold text-zinc-400 hover:text-white';
+      });
+      fitCanvasToViewport();
+      renderPreviewFrame(state.currentTime);
+    }
+
+    function applyGlobalLut(lut) {
+      state.globalLut = lut;
+      renderPreviewFrame(state.currentTime);
+    }
+
+    function toggleGlobalFx(key, checked, syncCheckbox = false) {
+      state.globalFx[key] = checked;
+      if (syncCheckbox) {
+        const map = { upscale: 'fx-upscale', letterbox: 'fx-letterbox', vignette: 'fx-vignette', grain: 'fx-grain', beatPulse: 'fx-pulse', glitch: 'fx-glitch' };
+        const el = document.getElementById(map[key]);
+        if (el) el.checked = checked;
+      }
+      renderPreviewFrame(state.currentTime);
+    }
+
+    // =========================================================================
+    // 8. REAL-TIME VIDEO CANVAS RENDERER
+    // =========================================================================
+    function getTotalDuration() {
+      return state.timeline.reduce((sum, c) => sum + c.duration, 0);
+    }
+
+    function getClipAtTime(t) {
+      let acc = 0;
+      for (let i = 0; i < state.timeline.length; i++) {
+        const c = state.timeline[i];
+        if (t >= acc && t < acc + c.duration) {
+          return { clip: c, index: i, clipStart: acc, localTime: t - acc };
+        }
+        acc += c.duration;
+      }
+      if (state.timeline.length > 0) {
+        const last = state.timeline[state.timeline.length - 1];
+        return { clip: last, index: state.timeline.length - 1, clipStart: acc - last.duration, localTime: last.duration };
+      }
+      return null;
+    }
+
+    function buildFilterString(clip) {
+      let b = clip.color.brightness;
+      let ct = clip.color.contrast;
+      let sat = clip.color.saturation;
+      let hue = 0;
+      let sepia = 0;
+
+      if (state.globalFx.upscale) ct += 10;
+
+      switch (state.globalLut) {
+        case 'cinematic': ct += 14; sat -= 10; sepia += 8; break;
+        case 'khmer-gold': b += 5; ct += 10; sat += 18; sepia += 22; break;
+        case 'cyberpunk': ct += 20; sat += 45; hue = -18; break;
+        case 'vivid': b += 8; ct += 12; sat += 35; break;
+        case 'noir': sat = 0; ct += 30; break;
+      }
+      return `brightness(${b}%) contrast(${ct}%) saturate(${sat}%) hue-rotate(${hue}deg) sepia(${sepia}%)`;
+    }
+
+    function drawRoundedRectPath(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function drawProceduralDemoSceneOnCtx(c, theme, w, h, t) {
+      const grad = c.createLinearGradient(0, 0, w, h);
+      if (theme === 'angkor') {
+        grad.addColorStop(0, '#1e1b4b');
+        grad.addColorStop(0.45, '#be185d');
+        grad.addColorStop(0.75, '#f59e0b');
+        grad.addColorStop(1, '#451a03');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        const sunY = h * 0.56 + Math.sin(t * 0.8) * (h * 0.03);
+        const sunGrad = c.createRadialGradient(w * 0.5, sunY, w * 0.01, w * 0.5, sunY, w * 0.28);
+        sunGrad.addColorStop(0, '#fef08a');
+        sunGrad.addColorStop(0.35, 'rgba(251, 146, 60, 0.85)');
+        sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        c.fillStyle = sunGrad;
+        c.fillRect(0, 0, w, h);
+
+        // Moving golden clouds
+        c.fillStyle = 'rgba(254, 215, 170, 0.22)';
+        for (let cl = 0; cl < 4; cl++) {
+          const cx = ((cl * w * 0.35 + t * (w * 0.04)) % (w * 1.3)) - w * 0.15;
+          c.beginPath();
+          c.ellipse(cx, h * (0.2 + cl * 0.07), w * 0.14, h * 0.035, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Angkor Silhouette
+        c.fillStyle = '#120810';
+        const baseY = h * 0.72;
+        c.fillRect(0, baseY, w, h - baseY);
+        const towers = [-0.22, -0.11, 0, 0.11, 0.22];
+        const heights = [0.14, 0.22, 0.32, 0.22, 0.14];
+        towers.forEach((ox, idx) => {
+          const cx = w * (0.5 + ox);
+          const th = h * heights[idx];
+          c.beginPath();
+          c.moveTo(cx - w * 0.045, baseY);
+          c.quadraticCurveTo(cx - w * 0.03, baseY - th * 0.6, cx, baseY - th);
+          c.quadraticCurveTo(cx + w * 0.03, baseY - th * 0.6, cx + w * 0.045, baseY);
+          c.fill();
+        });
+
+        // Ripples
+        c.strokeStyle = 'rgba(253, 224, 71, 0.38)';
+        for (let i = 0; i < 10; i++) {
+          const ry = baseY + (h * 0.025) + i * (h * 0.025);
+          const rw = (w * 0.32 - i * (w * 0.015)) + Math.sin(t * 3.5 + i) * (w * 0.02);
+          c.lineWidth = Math.max(1, h * 0.003);
+          c.beginPath();
+          c.moveTo(w / 2 - rw / 2, ry);
+          c.lineTo(w / 2 + rw / 2, ry);
+          c.stroke();
+        }
+      } else if (theme === 'neon') {
+        grad.addColorStop(0, '#090418');
+        grad.addColorStop(0.55, '#2e1065');
+        grad.addColorStop(1, '#0f172a');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        c.strokeStyle = 'rgba(0, 229, 255, 0.38)';
+        c.lineWidth = Math.max(1, w * 0.0014);
+        const horizon = h * 0.58;
+        for (let i = -8; i <= 8; i++) {
+          c.beginPath();
+          c.moveTo(w / 2 + i * (w * 0.03), horizon);
+          c.lineTo(w / 2 + i * (w * 0.18), h);
+          c.stroke();
+        }
+        for (let j = 0; j < 10; j++) {
+          const p = ((j / 10) + (t * 0.38) % 0.1);
+          const y = horizon + Math.pow(p, 1.8) * (h - horizon);
+          c.beginPath();
+          c.moveTo(0, y);
+          c.lineTo(w, y);
+          c.stroke();
+        }
+
+        for (let b = 0; b < 14; b++) {
+          const bw = w / 14;
+          const bh = (Math.sin(b * 2.1) * 0.5 + 0.5) * h * 0.36 + h * 0.07;
+          c.fillStyle = '#090915';
+          c.fillRect(b * bw, horizon - bh, bw - 2, bh);
+          c.fillStyle = b % 2 === 0 ? 'rgba(236, 72, 153, 0.85)' : 'rgba(0, 229, 255, 0.85)';
+          c.fillRect(b * bw + 2, horizon - bh + (h * 0.015), bw - 6, Math.max(2, h * 0.006));
+        }
+
+        for (let k = 0; k < 12; k++) {
+          const ox = ((k * (w * 0.12) + t * (w * 0.05)) % (w + 60)) - 30;
+          const oy = (Math.sin(t + k) * 0.3 + 0.4) * h;
+          c.fillStyle = k % 2 ? 'rgba(236,72,153,0.32)' : 'rgba(6,182,212,0.32)';
+          c.beginPath();
+          c.arc(ox, oy, (w * 0.015) + (k % 4) * (w * 0.006), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (theme === 'mountain') {
+        grad.addColorStop(0, '#0284c7');
+        grad.addColorStop(0.55, '#38bdf8');
+        grad.addColorStop(1, '#e0f2fe');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        c.fillStyle = 'rgba(255,255,255,0.48)';
+        for (let cl = 0; cl < 6; cl++) {
+          const cx = ((cl * (w * 0.22) + t * (w * 0.03)) % (w * 1.25)) - w * 0.12;
+          const cy = h * 0.18 + (cl % 3) * (h * 0.07);
+          c.beginPath();
+          c.ellipse(cx, cy, w * 0.075, h * 0.035, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        const drawLayer = (color, yBase, amp, speed) => {
+          c.fillStyle = color;
+          c.beginPath();
+          c.moveTo(0, h);
+          const step = Math.max(8, w / 40);
+          for (let x = 0; x <= w + step; x += step) {
+            const y = yBase + Math.sin(x * (6 / w) + t * speed) * amp + Math.cos(x * (14 / w)) * (amp * 0.45);
+            c.lineTo(x, y);
+          }
+          c.lineTo(w, h);
+          c.closePath();
+          c.fill();
+        };
+        drawLayer('#0c4a6e', h * 0.55, h * 0.09, 0.3);
+        drawLayer('#0f766e', h * 0.68, h * 0.07, 0.65);
+        drawLayer('#064e3b', h * 0.80, h * 0.05, 1.0);
+      } else {
+        grad.addColorStop(0, '#29150b');
+        grad.addColorStop(0.5, '#78350f');
+        grad.addColorStop(1, '#1c1917');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        for (let i = 0; i < 16; i++) {
+          const bx = (Math.sin(i * 4.2 + t * 0.45) * 0.45 + 0.5) * w;
+          const by = (Math.cos(i * 3.1 + t * 0.35) * 0.4 + 0.5) * h;
+          const r = (w * 0.025) + (i % 5) * (w * 0.014);
+          const g = c.createRadialGradient(bx, by, 1, bx, by, r);
+          g.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+          g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(bx, by, r, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+
+    function renderPreviewFrame(time) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.save();
+      ctx.fillStyle = '#050508';
+      ctx.fillRect(0, 0, w, h);
+
+      const info = getClipAtTime(time);
+      const clipBadge = document.getElementById('monitor-clip-badge');
+
+      if (!info) {
+        if (clipBadge) clipBadge.textContent = 'គ្មានឈុតវីដេអូ';
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = '600 28px "Kantumruy Pro", Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('សូមដាក់វីដេអូចូល ដើម្បីចាប់ផ្តើមកាត់ត 🎬', w / 2, h / 2);
+        ctx.restore();
+        return;
+      }
+
+      const { clip, index, localTime } = info;
+      const media = state.mediaBin.find(m => m.id === clip.mediaId);
+      if (clipBadge) clipBadge.textContent = `ឈុត ${index + 1}/${state.timeline.length} • ${clip.name.slice(0, 18)}`;
+
+      // Compute transitions & Beat Zoom Pulse
+      let scale = 1.0;
+      let offsetX = 0;
+      let alpha = 1.0;
+      let flashAlpha = 0;
+
+      const transDur = Math.min(0.55, clip.duration * 0.35);
+      if (localTime < transDur) {
+        const prog = localTime / transDur;
+        if (clip.transition === 'fade') alpha = prog;
+        else if (clip.transition === 'zoom') scale = 1.28 - 0.28 * prog;
+        else if (clip.transition === 'slide') offsetX = (1 - prog) * w * 0.35;
+        else if (clip.transition === 'flash') flashAlpha = (1 - prog) * 0.85;
+      }
+
+      if (state.globalFx.beatPulse) {
+        const beatSec = 60 / state.audio.bpm;
+        const beatPhase = (time % beatSec) / beatSec;
+        scale += Math.exp(-beatPhase * 8) * 0.055;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.filter = buildFilterString(clip);
+      ctx.translate(w / 2 + offsetX, h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-w / 2, -h / 2);
+
+      // Draw REAL Uploaded Video OR Procedural Demo Scene
+      if (media && media.type === 'file' && media.videoEl) {
+        const vid = media.videoEl;
+        const targetVidTime = Math.min(Math.max(0, media.duration - 0.05), Math.max(0, clip.trimStart + localTime * clip.speed));
+
+        if (!state.isPlaying) {
+          if (Math.abs(vid.currentTime - targetVidTime) > 0.08 && !vid.seeking) {
+            try { vid.currentTime = targetVidTime; } catch (e) {}
+          }
+        } else {
+          if (Math.abs(vid.currentTime - targetVidTime) > 0.35 && !vid.seeking) {
+            try { vid.currentTime = targetVidTime; } catch (e) {}
+          }
+        }
+
+        if (vid.readyState >= 2) {
+          const vw = vid.videoWidth || 1280;
+          const vh = vid.videoHeight || 720;
+          const vr = vw / vh;
+          const cr = w / h;
+          let dw = w, dh = h, dx = 0, dy = 0;
+          if (vr > cr) { dh = h; dw = h * vr; dx = (w - dw) / 2; }
+          else { dw = w; dh = w / vr; dy = (h - dh) / 2; }
+          ctx.drawImage(vid, dx, dy, dw, dh);
+        } else if (media.thumb) {
+          // Fallback to thumbnail while video is buffering
+          const img = new Image();
+          img.src = media.thumb;
+          ctx.drawImage(img, 0, 0, w, h);
+        }
+      } else if (media) {
+        drawProceduralDemoSceneOnCtx(ctx, media.theme, w, h, clip.trimStart + localTime * clip.speed);
+      }
+      ctx.restore();
+
+      // Flash Transition Overlay
+      if (flashAlpha > 0.01) {
+        ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // RGB Glitch Effect
+      if (state.globalFx.glitch && Math.sin(time * 28) > 0.72) {
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+        ctx.fillRect(0, (Math.sin(time * 50) * 0.5 + 0.5) * h, w, 14);
+        ctx.fillStyle = 'rgba(236, 72, 153, 0.14)';
+        ctx.fillRect(0, (Math.cos(time * 43) * 0.5 + 0.5) * h, w, 10);
+      }
+
+      // Vignette Effect
+      if (state.globalFx.vignette) {
+        const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Film Grain Effect
+      if (state.globalFx.grain) {
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let g = 0; g < 80; g++) {
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+      }
+
+      // Cinema 2.35:1 Letterbox Bars
+      if (state.globalFx.letterbox) {
+        const barH = h * 0.11;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, barH);
+        ctx.fillRect(0, h - barH, w, barH);
+      }
+
+      // Render Active Kinetic Captions
+      state.captions.forEach(cap => {
+        if (time >= cap.start && time <= cap.start + cap.duration) {
+          const capLocal = time - cap.start;
+          const popScale = capLocal < 0.18 ? 0.75 + (capLocal / 0.18) * 0.25 : 1.0;
+
+          ctx.save();
+          const yPos = state.aspectRatio === '9:16' ? h * 0.76 : h * 0.84;
+          ctx.translate(w / 2, yPos);
+          ctx.scale(popScale, popScale);
+          ctx.font = `700 ${cap.size}px "Kantumruy Pro", Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          const textW = ctx.measureText(cap.text).width;
+
+          if (cap.style === 'box') {
+            ctx.fillStyle = 'rgba(13, 14, 19, 0.84)';
+            drawRoundedRectPath(ctx, -textW / 2 - 22, -cap.size * 0.7, textW + 44, cap.size * 1.4, 14);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 229, 255, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(cap.text, 0, 0);
+          } else if (cap.style === 'neon') {
+            ctx.shadowColor = '#00e5ff';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillText(cap.text, 0, 0);
+          } else if (cap.style === 'cinema') {
+            ctx.shadowColor = 'rgba(0,0,0,0.9)';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(cap.text, 0, 0);
+          } else {
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = '#09090b';
+            ctx.lineJoin = 'round';
+            ctx.strokeText(cap.text, 0, 0);
+            ctx.fillStyle = '#facc15';
+            ctx.fillText(cap.text, 0, 0);
+          }
+          ctx.restore();
+        }
+      });
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 9. AI WEB AUDIO SYNTHESIZER + ORIGINAL VIDEO AUDIO CONTROL
+    // =========================================================================
+    let audioCtx = null;
+    let audioMasterGain = null;
+    let audioStreamDest = null;
+    let beatTimer = null;
+    let beatStep = 0;
+
+    function initAudioEngine() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        audioMasterGain = audioCtx.createGain();
+        audioMasterGain.gain.value = state.audio.mutedAll ? 0 : state.audio.volume * 0.35;
+        audioStreamDest = audioCtx.createMediaStreamDestination();
+        audioMasterGain.connect(audioCtx.destination);
+        audioMasterGain.connect(audioStreamDest);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function setOriginalVideoVolume(vol) {
+      state.audio.videoVolume = vol;
+      state.mediaBin.forEach(m => {
+        if (m.type === 'file' && m.videoEl) {
+          m.videoEl.volume = state.audio.mutedAll ? 0 : vol;
+        }
+      });
+    }
+
+    function toggleMuteAll() {
+      state.audio.mutedAll = !state.audio.mutedAll;
+      setOriginalVideoVolume(state.audio.videoVolume);
+      if (audioMasterGain && audioCtx) {
+        audioMasterGain.gain.setTargetAtTime(state.audio.mutedAll ? 0 : state.audio.volume * 0.35, audioCtx.currentTime, 0.02);
+      }
+      const btn = document.getElementById('btn-mute-toggle');
+      btn.innerHTML = state.audio.mutedAll
+        ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-400"></i>'
+        : '<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>';
+      lucide.createIcons();
+    }
+
+    function playSynthBeatStep() {
+      if (!state.audio.enabled || state.audio.mutedAll || !audioCtx) return;
+      audioMasterGain.gain.setTargetAtTime(state.audio.volume * 0.35, audioCtx.currentTime, 0.02);
+
+      const now = audioCtx.currentTime;
+      const preset = state.audio.preset;
+
+      if (beatStep % 4 === 0 || (preset === 'phonk' && beatStep % 8 === 6)) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(preset === 'phonk' ? 145 : 120, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(audioMasterGain);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+
+      const scales = {
+        energetic: [261.63, 329.63, 392.0, 523.25, 440.0, 392.0],
+        cinematic: [220.0, 261.63, 329.63, 392.0, 293.66, 329.63],
+        lofi: [293.66, 349.23, 440.0, 523.25, 392.0, 349.23],
+        phonk: [146.83, 174.61, 146.83, 220.0, 196.0, 164.81]
+      };
+      const notes = scales[preset] || scales.energetic;
+
+      if (beatStep % 2 === 0) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        osc.type = preset === 'lofi' ? 'triangle' : (preset === 'phonk' ? 'sawtooth' : 'sine');
+        const freq = notes[(beatStep / 2) % notes.length];
+        osc.frequency.setValueAtTime(freq, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.value = preset === 'lofi' ? 900 : 2200;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (preset === 'cinematic' ? 0.55 : 0.25));
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioMasterGain);
+        osc.start(now);
+        osc.stop(now + 0.6);
+      }
+      beatStep++;
+    }
+
+    function startAudioBeatLoop() {
+      stopAudioBeatLoop();
+      if (!state.audio.enabled) return;
+      initAudioEngine();
+      const stepMs = (60 / state.audio.bpm / 2) * 1000;
+      beatStep = 0;
+      playSynthBeatStep();
+      beatTimer = setInterval(playSynthBeatStep, stepMs);
+    }
+
+    function stopAudioBeatLoop() {
+      if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+    }
+
+    function selectAiMusic(preset) {
+      const bpmMap = { energetic: 124, cinematic: 90, lofi: 82, phonk: 136 };
+      state.audio.preset = preset;
+      state.audio.bpm = bpmMap[preset] || 120;
+
+      document.querySelectorAll('.music-card').forEach(card => {
+        const active = card.getAttribute('data-music') === preset;
+        card.className = active
+          ? 'music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-accent-cyan/60 text-left flex items-center justify-between transition'
+          : 'music-card w-full p-3 rounded-xl bg-studio-850 hover:bg-studio-800 border border-studio-700 text-left flex items-center justify-between transition';
+        const icon = card.querySelector('i');
+        if (icon) {
+          icon.setAttribute('data-lucide', active ? 'check-circle-2' : 'circle');
+          icon.className = active ? 'w-4 h-4 text-accent-cyan' : 'w-4 h-4 text-zinc-500';
+        }
+      });
+      lucide.createIcons();
+      updateAudioTrackUI();
+      if (state.isPlaying) startAudioBeatLoop();
+    }
+
+    // =========================================================================
+    // 10. PLAYBACK LOOP & TIMELINE SCRUBBING (MOUSE + TOUCH)
+    // =========================================================================
+    let lastFrameTs = 0;
+    let rafId = null;
+
+    function togglePlay() {
+      if (state.isPlaying) pausePlayback();
+      else startPlayback();
+    }
+
+    function startPlayback() {
+      const total = getTotalDuration();
+      if (total <= 0) return;
+      if (state.currentTime >= total - 0.05) state.currentTime = 0;
+
+      state.isPlaying = true;
+      lastFrameTs = performance.now();
+      updatePlayBtnUI();
+      startAudioBeatLoop();
+      syncRealVideoPlayback(true);
+
+      const tick = (now) => {
+        if (!state.isPlaying) return;
+        const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
+        lastFrameTs = now;
+        state.currentTime += dt;
+
+        const maxT = getTotalDuration();
+        if (state.currentTime >= maxT) {
+          state.currentTime = maxT;
+          renderPreviewFrame(state.currentTime);
+          updatePlayheadUI();
+          pausePlayback();
+          return;
+        }
+
+        syncRealVideoPlayback(true);
+        renderPreviewFrame(state.currentTime);
+        updatePlayheadUI();
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      stopAudioBeatLoop();
+      syncRealVideoPlayback(false);
+      updatePlayBtnUI();
+    }
+
+    function syncRealVideoPlayback(shouldPlay) {
+      const info = getClipAtTime(state.currentTime);
+      const activeMediaId = info ? info.clip.mediaId : null;
+      state.mediaBin.forEach(m => {
+        if (m.type === 'file' && m.videoEl) {
+          if (shouldPlay && m.id === activeMediaId) {
+            m.videoEl.playbackRate = info.clip.speed || 1;
+            m.videoEl.volume = state.audio.mutedAll ? 0 : state.audio.videoVolume;
+            const expectedT = Math.min(Math.max(0, m.duration - 0.05), info.clip.trimStart + info.localTime * info.clip.speed);
+            if (Math.abs(m.videoEl.currentTime - expectedT) > 0.45) {
+              try { m.videoEl.currentTime = expectedT; } catch (e) {}
+            }
+            if (m.videoEl.paused) m.videoEl.play().catch(() => {});
+          } else {
+            if (!m.videoEl.paused) m.videoEl.pause();
+          }
+        }
+      });
+    }
+
+    function updatePlayBtnUI() {
+      const btn = document.getElementById('btn-play-toggle');
+      const hint = document.getElementById('canvas-play-hint');
+      btn.innerHTML = state.isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>';
+      if (hint) {
+        hint.innerHTML = state.isPlaying
+          ? '<div class="w-14 h-14 rounded-full bg-black/55 backdrop-blur border border-white/25 flex items-center justify-center text-white"><i data-lucide="pause" class="w-6 h-6 fill-current"></i></div>'
+          : '<div class="w-14 h-14 rounded-full bg-black/65 backdrop-blur border border-white/25 flex items-center justify-center text-white"><i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i></div>';
+      }
+      lucide.createIcons();
+    }
+
+    function seekTo(t) {
+      const total = getTotalDuration();
+      state.currentTime = Math.max(0, Math.min(total, t));
+      renderPreviewFrame(state.currentTime);
+      updatePlayheadUI();
+    }
+
+    function stepTime(delta) {
+      seekTo(state.currentTime + delta);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const d = Math.floor((sec % 1) * 10);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${d}`;
+    }
+
+    function updatePlayheadUI() {
+      const total = getTotalDuration();
+      document.getElementById('timecode-display').textContent = `${formatTime(state.currentTime)} / ${formatTime(total)}`;
+      document.getElementById('playhead').style.left = (state.currentTime * state.pxPerSec) + 'px';
+    }
+
+    function scrubFromClientX(clientX) {
+      const scrollEl = document.getElementById('timeline-scroll');
+      const rect = scrollEl.getBoundingClientRect();
+      const x = clientX - rect.left + scrollEl.scrollLeft;
+      seekTo(x / state.pxPerSec);
+    }
+
+    function handleTimelineScrubStart(e) {
+      if (e.target.closest('.trim-handle') || e.target.closest('.timeline-cap-block')) return;
+      if (e.target.closest('.timeline-clip-block')) {
+        // Also allow scrubbing when clicking directly on clip
+        scrubFromClientX(e.clientX);
+        return;
+      }
+      scrubFromClientX(e.clientX);
+      const onMove = (ev) => scrubFromClientX(ev.clientX);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', () => window.removeEventListener('mousemove', onMove), { once: true });
+    }
+
+    function handleTimelineTouchStart(e) {
+      if (e.target.closest('.trim-handle')) return;
+      if (e.touches && e.touches[0]) {
+        scrubFromClientX(e.touches[0].clientX);
+      }
+      const onTouchMove = (ev) => {
+        if (ev.touches && ev.touches[0]) scrubFromClientX(ev.touches[0].clientX);
+      };
+      window.addEventListener('touchmove', onTouchMove, { passive: true });
+      window.addEventListener('touchend', () => window.removeEventListener('touchmove', onTouchMove), { once: true });
+    }
+
+    // =========================================================================
+    // 11. TIMELINE RENDERING WITH REAL VIDEO FILMSTRIP & TRIM HANDLES
+    // =========================================================================
+    function startClipTrimDrag(e, clipId, side) {
+      e.stopPropagation();
+      e.preventDefault();
+      const clip = state.timeline.find(c => c.id === clipId);
+      if (!clip) return;
+      selectClip(clipId);
+
+      const startX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+      const origDur = clip.duration;
+      const origTrim = clip.trimStart;
+
+      const onMove = (ev) => {
+        const curX = ev.clientX || (ev.touches && ev.touches[0].clientX) || startX;
+        const deltaSec = (curX - startX) / state.pxPerSec;
+        if (side === 'right') {
+          clip.duration = Math.max(0.8, parseFloat((origDur + deltaSec).toFixed(1)));
+        } else {
+          const newDur = Math.max(0.8, origDur - deltaSec);
+          const appliedDelta = origDur - newDur;
+          clip.duration = parseFloat(newDur.toFixed(1));
+          clip.trimStart = Math.max(0, parseFloat((origTrim + appliedDelta).toFixed(1)));
+        }
+        loadInspectorForClip(clip);
+        renderTimeline();
+      };
+
+      const onEnd = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onEnd);
+        window.removeEventListener('touchmove', onMove);
+        window.removeEventListener('touchend', onEnd);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchmove', onMove, { passive: true });
+      window.addEventListener('touchend', onEnd);
+    }
+
+    function renderTimeline() {
+      const total = Math.max(getTotalDuration(), 12);
+      const widthPx = Math.max(total * state.pxPerSec + 200, 900);
+      const inner = document.getElementById('timeline-inner');
+      inner.style.width = widthPx + 'px';
+
+      // Ruler ticks
+      const ruler = document.getElementById('timeline-ruler');
+      ruler.style.backgroundSize = `${state.pxPerSec}px 100%`;
+      ruler.innerHTML = '';
+      for (let s = 0; s <= Math.ceil(total) + 2; s += 2) {
+        const tick = document.createElement('span');
+        tick.className = 'absolute bottom-0.5 pl-1';
+        tick.style.left = (s * state.pxPerSec) + 'px';
+        tick.textContent = `${s}s`;
+        ruler.appendChild(tick);
+      }
+
+      // Video Track V1 WITH FILMSTRIP FRAMES
+      const vTrack = document.getElementById('track-video');
+      vTrack.innerHTML = '';
+      let accX = 0;
+      state.timeline.forEach((clip, idx) => {
+        const w = Math.max(32, clip.duration * state.pxPerSec);
+        const media = state.mediaBin.find(m => m.id === clip.mediaId);
+        const color = media ? media.color : '#8b5cf6';
+        const frames = (media && media.filmstrip && media.filmstrip.length > 0) ? media.filmstrip : [];
+
+        const block = document.createElement('div');
+        block.className = `timeline-clip-block absolute h-13 rounded-lg cursor-pointer overflow-hidden border border-white/20 transition ${state.selectedClipId === clip.id ? 'clip-selected z-10' : 'opacity-95 hover:opacity-100'}`;
+        block.style.height = '52px';
+        block.style.left = accX + 'px';
+        block.style.width = (w - 2) + 'px';
+        block.style.background = `linear-gradient(135deg, ${color}bb, ${color}44)`;
+
+        const clipStartSec = accX / state.pxPerSec;
+        block.onclick = (e) => {
+          e.stopPropagation();
+          selectClip(clip.id);
+          // Seek to exact clicked position inside the clip
+          const scrollEl = document.getElementById('timeline-scroll');
+          const rect = scrollEl.getBoundingClientRect();
+          const clickT = (e.clientX - rect.left + scrollEl.scrollLeft) / state.pxPerSec;
+          seekTo(Math.max(clipStartSec, clickT));
+        };
+
+        // Build filmstrip background images
+        let filmstripHtml = '';
+        if (frames.length > 0) {
+          const tileCount = Math.max(1, Math.ceil(w / 72));
+          let tiles = '';
+          for (let t = 0; t < tileCount; t++) {
+            const src = frames[t % frames.length];
+            tiles += `<img src="${src}" class="h-full flex-1 object-cover min-w-0 opacity-85 pointer-events-none" draggable="false" />`;
+          }
+          filmstripHtml = `<div class="absolute inset-0 flex pointer-events-none">${tiles}</div><div class="absolute inset-0 bg-gradient-to-b from-black/65 via-black/15 to-black/70 pointer-events-none"></div>`;
+        }
+
+        block.innerHTML = `
+          ${filmstripHtml}
+          <div class="trim-handle left-0 rounded-l-lg" onmousedown="startClipTrimDrag(event, '${clip.id}', 'left')" ontouchstart="startClipTrimDrag(event, '${clip.id}', 'left')" title="អូសកាត់ផ្នែកខាងឆ្វេង"></div>
+          <div class="trim-handle right-0 rounded-r-lg" onmousedown="startClipTrimDrag(event, '${clip.id}', 'right')" ontouchstart="startClipTrimDrag(event, '${clip.id}', 'right')" title="អូសកាត់ផ្នែកខាងស្តាំ"></div>
+          <div class="relative z-10 h-full px-2.5 py-1 flex flex-col justify-between pointer-events-none">
+            <div class="flex items-center justify-between gap-1 text-[10px] font-bold text-white drop-shadow">
+              <span class="truncate">${idx + 1}. ${clip.name}</span>
+              <span class="font-mono text-[9px] bg-black/70 px-1 rounded shrink-0">${clip.duration.toFixed(1)}s</span>
+            </div>
+            <div class="flex items-center gap-1 text-[9px] text-white/95">
+              ${clip.transition !== 'none' ? `<span class="px-1 rounded bg-black/65">✦ ${clip.transition}</span>` : ''}
+              ${clip.speed !== 1 ? `<span class="px-1 rounded bg-black/65">${clip.speed}x</span>` : ''}
+            </div>
+          </div>
+        `;
+        vTrack.appendChild(block);
+        accX += w;
+      });
+
+      // Text Track T1
+      const tTrack = document.getElementById('track-text');
+      tTrack.innerHTML = '';
+      state.captions.forEach(cap => {
+        const block = document.createElement('div');
+        block.className = `timeline-cap-block absolute h-7 rounded-md px-2 flex items-center text-[10px] font-semibold text-amber-100 bg-amber-600/50 border border-amber-400/65 cursor-pointer truncate ${state.selectedCaptionId === cap.id ? 'ring-2 ring-amber-300 z-10' : ''}`;
+        block.style.left = (cap.start * state.pxPerSec) + 'px';
+        block.style.width = Math.max(36, cap.duration * state.pxPerSec) + 'px';
+        block.textContent = cap.text;
+        block.onclick = (e) => {
+          e.stopPropagation();
+          selectCaption(cap.id);
+          seekTo(cap.start + 0.1);
+        };
+        tTrack.appendChild(block);
+      });
+
+      updateAudioTrackUI();
+      updatePlayheadUI();
+      renderPreviewFrame(state.currentTime);
+    }
+
+    function updateAudioTrackUI() {
+      const aTrack = document.getElementById('track-audio');
+      const total = getTotalDuration();
+      aTrack.innerHTML = '';
+      if (!state.audio.enabled || total <= 0) return;
+
+      const w = total * state.pxPerSec;
+      const bar = document.createElement('div');
+      bar.className = 'h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/45 flex items-center px-2.5 gap-2 overflow-hidden relative';
+      bar.style.width = w + 'px';
+
+      let barsHtml = '';
+      const count = Math.floor(w / 6);
+      for (let i = 0; i < count; i++) {
+        const h = 25 + Math.abs(Math.sin(i * 0.7)) * 65;
+        barsHtml += `<span class="w-[2px] bg-emerald-400/55 rounded-full shrink-0" style="height:${h}%"></span>`;
+      }
+
+      bar.innerHTML = `
+        <span class="text-[10px] font-bold text-emerald-200 z-10 bg-studio-950/75 px-1.5 py-0.5 rounded shrink-0">🎵 AI ${state.audio.preset.toUpperCase()} (${state.audio.bpm} BPM)</span>
+        <div class="flex items-center gap-[4px] h-6 flex-1 overflow-hidden">${barsHtml}</div>
+      `;
+      aTrack.appendChild(bar);
+    }
+
+    // Clip & Caption Inspector CRUD
+    function getSelectedClip() {
+      return state.timeline.find(c => c.id === state.selectedClipId) || null;
+    }
+
+    function selectClip(id) {
+      state.selectedClipId = id;
+      const clip = getSelectedClip();
+      if (clip) loadInspectorForClip(clip);
+      renderTimeline();
+    }
+
+    function loadInspectorForClip(clip) {
+      document.getElementById('selected-clip-badge').textContent = clip.name;
+      document.getElementById('insp-name').value = clip.name;
+      document.getElementById('insp-duration').value = clip.duration;
+      document.getElementById('insp-dur-val').textContent = clip.duration.toFixed(1) + 's';
+      document.getElementById('insp-speed').value = clip.speed;
+      document.getElementById('insp-speed-val').textContent = clip.speed.toFixed(1) + 'x';
+      document.getElementById('insp-transition').value = clip.transition;
+      document.getElementById('insp-brightness').value = clip.color.brightness;
+      document.getElementById('insp-bright-val').textContent = clip.color.brightness + '%';
+      document.getElementById('insp-contrast').value = clip.color.contrast;
+      document.getElementById('insp-contrast-val').textContent = clip.color.contrast + '%';
+      document.getElementById('insp-saturation').value = clip.color.saturation;
+      document.getElementById('insp-sat-val').textContent = clip.color.saturation + '%';
+    }
+
+    function updateSelectedClip(key, val) {
+      const clip = getSelectedClip();
+      if (!clip) return;
+      clip[key] = val;
+      if (key === 'duration') document.getElementById('insp-dur-val').textContent = val.toFixed(1) + 's';
+      if (key === 'speed') document.getElementById('insp-speed-val').textContent = val.toFixed(1) + 'x';
+      renderTimeline();
+    }
+
+    function updateSelectedClipColor(key, val) {
+      const clip = getSelectedClip();
+      if (!clip) return;
+      clip.color[key] = parseInt(val);
+      const map = { brightness: 'insp-bright-val', contrast: 'insp-contrast-val', saturation: 'insp-sat-val' };
+      document.getElementById(map[key]).textContent = val + '%';
+      renderPreviewFrame(state.currentTime);
+    }
+
+    function splitClipAtPlayhead() {
+      const info = getClipAtTime(state.currentTime);
+      if (!info) return;
+      const { clip, index, localTime } = info;
+      if (localTime < 0.35 || clip.duration - localTime < 0.35) {
+        showToast('សូមដាក់បន្ទាត់ខៀវនៅកណ្តាលឈុតដើម្បីកាត់!', 'warn');
+        return;
+      }
+      const secondHalf = {
+        ...JSON.parse(JSON.stringify(clip)),
+        id: 'clip-' + Date.now() + '-split',
+        duration: parseFloat((clip.duration - localTime).toFixed(1)),
+        trimStart: parseFloat((clip.trimStart + localTime * clip.speed).toFixed(1))
+      };
+      clip.duration = parseFloat(localTime.toFixed(1));
+      state.timeline.splice(index + 1, 0, secondHalf);
+      selectClip(secondHalf.id);
+      showToast('បានកាត់ឈុតវីដេអូជា ២ ភាគដោយជោគជ័យ! ✂️');
+    }
+
+    function duplicateSelectedClip() {
+      const idx = state.timeline.findIndex(c => c.id === state.selectedClipId);
+      if (idx === -1) return;
+      const copy = { ...JSON.parse(JSON.stringify(state.timeline[idx])), id: 'clip-' + Date.now() + '-dup' };
+      state.timeline.splice(idx + 1, 0, copy);
+      selectClip(copy.id);
+      showToast('បានចម្លងឈុតវីដេអូ!');
+    }
+
+    function deleteSelectedClip() {
+      if (state.timeline.length <= 1) {
+        showToast('ត្រូវមានយ៉ាងហោចណាស់ ១ ឈុតលើ Timeline!', 'warn');
+        return;
+      }
+      const idx = state.timeline.findIndex(c => c.id === state.selectedClipId);
+      if (idx === -1) return;
+      state.timeline.splice(idx, 1);
+      selectClip(state.timeline[Math.max(0, idx - 1)].id);
+      showToast('បានលុបឈុតវីដេអូ!');
+    }
+
+    function shuffleAndAutoEdit() {
+      state.timeline.sort(() => Math.random() - 0.5);
+      const trs = ['fade', 'zoom', 'flash', 'slide'];
+      state.timeline.forEach((c, i) => c.transition = trs[i % trs.length]);
+      renderTimeline();
+      showToast('AI បានតម្រៀបលំដាប់ឈុត និងបែបផែនប្តូរឈុតថ្មី!');
+    }
+
+    function selectCaption(id) {
+      state.selectedCaptionId = id;
+      const cap = state.captions.find(c => c.id === id);
+      if (cap) {
+        document.getElementById('cap-text-input').value = cap.text;
+        document.getElementById('cap-style-input').value = cap.style;
+        document.getElementById('cap-size-input').value = cap.size;
+      }
+      renderTimeline();
+    }
+
+    function addNewCaptionAtPlayhead() {
+      const cap = {
+        id: 'cap-' + Date.now(),
+        text: 'អក្សរថ្មីរបស់អ្នក ✨',
+        start: parseFloat(state.currentTime.toFixed(1)),
+        duration: 2.8,
+        style: 'viral',
+        size: 46
+      };
+      state.captions.push(cap);
+      selectCaption(cap.id);
+      showToast('បានបន្ថែមអក្សររត់ថ្មីត្រង់ទីតាំងបច្ចុប្បន្ន!');
+    }
+
+    function updateSelectedCaption(key, val) {
+      const cap = state.captions.find(c => c.id === state.selectedCaptionId);
+      if (!cap) return;
+      cap[key] = val;
+      renderTimeline();
+    }
+
+    function deleteSelectedCaption() {
+      const idx = state.captions.findIndex(c => c.id === state.selectedCaptionId);
+      if (idx === -1) return;
+      state.captions.splice(idx, 1);
+      state.selectedCaptionId = null;
+      document.getElementById('cap-text-input').value = '';
+      renderTimeline();
+      showToast('បានលុបអក្សររត់!');
+    }
+
+    // =========================================================================
+    // 12. REAL VIDEO EXPORT (CANVAS + AUDIO -> DOWNLOADABLE .WEBM)
+    // =========================================================================
+    function openExportModal() {
+      pausePlayback();
+      document.getElementById('export-aspect-info').textContent = `${state.aspectRatio} (${state.canvasWidth}×${state.canvasHeight})`;
+      document.getElementById('export-dur-info').textContent = formatTime(getTotalDuration());
+      document.getElementById('export-progress-wrap').classList.add('hidden');
+      document.getElementById('btn-start-export').disabled = false;
+      document.getElementById('export-modal').classList.remove('hidden');
+    }
+
+    function closeExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+
+    function startRealVideoExport() {
+      const total = getTotalDuration();
+      if (total <= 0) return;
+
+      const btn = document.getElementById('btn-start-export');
+      const wrap = document.getElementById('export-progress-wrap');
+      const bar = document.getElementById('export-bar');
+      const pctEl = document.getElementById('export-percent');
+      const statusEl = document.getElementById('export-status-text');
+
+      btn.disabled = true;
+      wrap.classList.remove('hidden');
+      statusEl.textContent = 'កំពុងថត Render វីដេអូ និងភ្លេង AI...';
+
+      initAudioEngine();
+      const videoStream = canvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
+      if (state.audio.enabled && audioStreamDest) {
+        tracks.push(...audioStreamDest.stream.getAudioTracks());
+      }
+      const combinedStream = new MediaStream(tracks);
+
+      let mimeType = 'video/webm;codecs=vp9,opus';
+      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm';
+
+      const bitrate = parseInt(document.getElementById('export-quality').value) || 8000000;
+      const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: bitrate });
+      const chunks = [];
+
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const safeName = (document.getElementById('project-title').value || 'NovaCut_AI_Video').replace(/\s+/g, '_');
+        a.href = url;
+        a.download = `${safeName}.webm`;
+        a.click();
+        statusEl.textContent = 'រួចរាល់! កំពុងទាញយកឯកសារវីដេអូ...';
+        bar.style.width = '100%';
+        pctEl.textContent = '100%';
+        btn.disabled = false;
+        showToast('នាំចេញវីដេអូបានជោគជ័យ! 🎉');
+        setTimeout(() => closeExportModal(), 1200);
+      };
+
+      seekTo(0);
+      recorder.start();
+      startPlayback();
+
+      const monitorInterval = setInterval(() => {
+        const pct = Math.min(99, Math.round((state.currentTime / total) * 100));
+        bar.style.width = pct + '%';
+        pctEl.textContent = pct + '%';
+
+        if (!state.isPlaying || state.currentTime >= total - 0.04) {
+          clearInterval(monitorInterval);
+          setTimeout(() => {
+            if (recorder.state === 'recording') recorder.stop();
+          }, 200);
+        }
+      }, 100);
+    }
+
+    // =========================================================================
+    // 13. ANDROID APK PACKAGING HELPER MODAL
+    // =========================================================================
+    function openApkModal() {
+      document.getElementById('apk-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeApkModal() {
+      document.getElementById('apk-modal').classList.add('hidden');
+    }
+
+    function downloadApkHelperFile(type) {
+      let filename = '';
+      let content = '';
+      if (type === 'manifest') {
+        filename = 'manifest.json';
+        content = JSON.stringify({
+          name: 'NovaCut AI Studio Pro',
+          short_name: 'NovaCut AI',
+          start_url: './index.html',
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#07070a',
+          theme_color: '#7c3aed',
+          description: 'Pro AI Video Editor with Khmer & English Prompt Auto-Cut',
+          icons: [
+            { src: 'https://cdn-icons-png.flaticon.com/512/1179/1179120.png', sizes: '512x512', type: 'image/png' }
+          ]
+        }, null, 2);
+      } else {
+        filename = 'capacitor.config.json';
+        content = JSON.stringify({
+          appId: 'com.novacut.aistudio',
+          appName: 'NovaCut AI Pro',
+          webDir: 'www',
+          bundledWebRuntime: false,
+          android: {
+            allowMixedContent: true,
+            backgroundColor: '#07070a'
+          }
+        }, null, 2);
+      }
+
+      const blob = new Blob([content], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      showToast(`បានទាញយកឯកសារ ${filename} សម្រាប់បង្កើត APK!`);
+    }
+
+    // =========================================================================
+    // 14. UI HELPERS & BOOT
+    // =========================================================================
+    function switchLeftTab(tabName) {
+      document.querySelectorAll('.left-panel-content').forEach(p => p.classList.add('hidden'));
+      document.getElementById('panel-' + tabName).classList.remove('hidden');
+
+      document.querySelectorAll('.left-tab').forEach(btn => {
+        btn.className = 'left-tab py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 text-zinc-400 hover:text-white hover:bg-studio-800 transition';
+      });
+      const activeBtn = document.getElementById('tab-' + tabName);
+      activeBtn.className = 'left-tab active py-2 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 bg-violet-600/20 text-violet-300 border border-violet-500/40 transition';
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const border = type === 'warn' ? 'border-amber-500/60 text-amber-200' : 'border-accent-cyan/50 text-white';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl bg-studio-900/95 backdrop-blur border ${border} text-xs font-medium shadow-2xl flex items-center gap-2 transition-all duration-300`;
+      el.innerHTML = `<i data-lucide="${type === 'warn' ? 'alert-triangle' : 'sparkles'}" class="w-4 h-4 shrink-0 ${type === 'warn' ? 'text-amber-400' : 'text-accent-cyan'}"></i><span>${msg}</span>`;
+      box.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 300); }, 3400);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    });
+
+    window.onload = function () {
+      initDemoMedia();
+      lucide.createIcons();
+      setTimeout(() => {
+        fitCanvasToViewport();
+        renderPreviewFrame(0);
+      }, 120);
+    };
+  </script>
+</body>
+</html>
